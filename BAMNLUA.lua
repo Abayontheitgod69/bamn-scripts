@@ -22,8 +22,8 @@ local GUIPARENT = getGuiParent()
 --==================================================================
 local Config = {
     keys = {
-        ["BAMN"]             = 1, -- limited
-        ["BY-ANY-MEANS-001"] = 2, -- full
+        ["BAMN"]             = 1,
+        ["BY-ANY-MEANS-001"] = 2,
     },
     esp = {
         enabled = true, players = true, npcs = true,
@@ -61,21 +61,14 @@ function Util.getHead(model)
 end
 
 function Util.getPart(model, partName)
-    local p = model:FindFirstChild(partName)
+    local p = model:FindFirstChild(partName, true)
     if p and p:IsA("BasePart") then return p end
-    return model:FindFirstChild("Head")
+    return model:FindFirstChild("Head", true)
 end
 
 function Util.alive(model)
     local hum = model:FindFirstChildOfClass("Humanoid")
     return hum and hum.Health > 0
-end
-
-function Util.team(model)
-    local p = Players:GetPlayerFromCharacter(model)
-    if p then return p.Team end
-    local hum = model:FindFirstChildOfClass("Humanoid")
-    return hum and hum.RigType and nil
 end
 
 function Util.sameTeam(model)
@@ -84,16 +77,46 @@ function Util.sameTeam(model)
     return p.Team == LocalPlayer.Team
 end
 
--- Connection bag for clean teardown
 local Connections = {}
 function Util.bind(signal, fn)
     local c = signal:Connect(fn)
     table.insert(Connections, c)
     return c
 end
-function Util.cleanup()
-    for _, c in ipairs(Connections) do pcall(function() c:Disconnect() end) end
-    Connections = {}
+
+--==================================================================
+-- MODULE: Targets (cached scan for players + nested NPCs)
+--==================================================================
+local Targets = { list = {}, nextScan = 0 }
+
+function Targets.refresh()
+    local out = {}
+    local seen = {}
+    -- Players
+    for _, p in ipairs(Players:GetPlayers()) do
+        local ch = p.Character
+        if ch and ch ~= LocalPlayer.Character and Util.alive(ch) then
+            seen[ch] = true
+            table.insert(out, { model = ch, isNPC = false })
+        end
+    end
+    -- NPCs anywhere in Workspace (folders included)
+    for _, d in ipairs(Workspace:GetDescendants()) do
+        if d:IsA("Model") and not seen[d] and Util.isNPC(d) and Util.alive(d) then
+            seen[d] = true
+            table.insert(out, { model = d, isNPC = true })
+        end
+    end
+    Targets.list = out
+end
+
+function Targets.get()
+    local now = tick()
+    if now >= Targets.nextScan then
+        Targets.nextScan = now + 0.5
+        Targets.refresh()
+    end
+    return Targets.list
 end
 
 --==================================================================
@@ -112,7 +135,7 @@ function Auth.can(tier) return Auth.tier >= tier end
 --==================================================================
 -- MODULE: ESP
 --==================================================================
-local ESP = { drawings = {}, highlights = {}, folder = nil }
+local ESP = { drawings = {}, folder = nil }
 ESP.folder = Instance.new("Folder")
 ESP.folder.Name = "BAMN_ESP"
 ESP.folder.Parent = GUIPARENT
@@ -168,22 +191,16 @@ function ESP.update()
     end
     local cam = Workspace.CurrentCamera
     if not cam then return end
-    local vp = cam.ViewportSize
     local localPos = cam.CFrame.Position
 
-    -- gather targets
     local seen = {}
-    for _, m in ipairs(Workspace:GetChildren()) do
-        local isNPC = Util.isNPC(m)
-        local isPlayer = Players:GetPlayerFromCharacter(m) ~= nil
-        if (isPlayer and Config.esp.players) or (isNPC and Config.esp.npcs) then
-            if Util.alive(m) and m ~= LocalPlayer.Character then
-                seen[m] = isNPC
-            end
+    for _, t in ipairs(Targets.get()) do
+        local m, isNPC = t.model, t.isNPC
+        if (isNPC and Config.esp.npcs) or (not isNPC and Config.esp.players) then
+            seen[m] = isNPC
         end
     end
 
-    -- drop stale
     for m in pairs(ESP.drawings) do
         if not seen[m] then ESP.destroy(m) end
     end
@@ -299,8 +316,8 @@ function BigHead.update()
     if not Auth.can(1) then return end
     local chars = {}
     if LocalPlayer.Character then table.insert(chars, LocalPlayer.Character) end
-    for _, m in ipairs(Workspace:GetChildren()) do
-        if Util.isNPC(m) and Config.bighead.enabled then table.insert(chars, m) end
+    for _, t in ipairs(Targets.get()) do
+        if t.isNPC then table.insert(chars, t.model) end
     end
     for _, c in ipairs(chars) do
         if Config.bighead.enabled then
@@ -313,25 +330,23 @@ function BigHead.update()
 end
 
 --==================================================================
--- MODULE: Target selection (shared by aim modules)
+-- MODULE: Target selection
 --==================================================================
-local function nearestTarget(origin2D, fov, maxDist, includeNPC, partName)
+local function nearestTarget(center2D, fov, maxDist, includeNPC, partName)
     local cam = Workspace.CurrentCamera
     if not cam then return nil end
-    local center = Vector2.new(origin2D.X, origin2D.Y)
     local best, bestScore = nil, math.huge
     local localPos = cam.CFrame.Position
-    for _, m in ipairs(Workspace:GetChildren()) do
-        local isNPC = Util.isNPC(m)
-        local isPlayer = Players:GetPlayerFromCharacter(m) ~= nil
-        if (isPlayer or (isNPC and includeNPC)) and m ~= LocalPlayer.Character and Util.alive(m) then
+    for _, t in ipairs(Targets.get()) do
+        local m, isNPC = t.model, t.isNPC
+        if (not isNPC) or includeNPC then
             local part = Util.getPart(m, partName)
             if part then
                 local dist = (part.Position - localPos).Magnitude
                 if dist <= maxDist then
                     local sp, on = cam:WorldToViewportPoint(part.Position)
                     if on then
-                        local d2 = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+                        local d2 = (Vector2.new(sp.X, sp.Y) - center2D).Magnitude
                         if d2 <= fov and d2 < bestScore then
                             bestScore = d2
                             best = { model = m, part = part, screen = Vector2.new(sp.X, sp.Y) }
@@ -345,7 +360,7 @@ local function nearestTarget(origin2D, fov, maxDist, includeNPC, partName)
 end
 
 --==================================================================
--- MODULE: AimAssist (camera)
+-- MODULE: AimAssist
 --==================================================================
 local Aim = { target = nil }
 function Aim.update()
@@ -363,7 +378,7 @@ function Aim.update()
 end
 
 --==================================================================
--- MODULE: RegularAim (independent camera aim)
+-- MODULE: RegularAim
 --==================================================================
 local RegAim = { target = nil }
 function RegAim.update()
@@ -381,9 +396,9 @@ function RegAim.update()
 end
 
 --==================================================================
--- MODULE: SilentAim (Raycast + namecall rewrite)
+-- MODULE: SilentAim (unified __namecall hook)
 --==================================================================
-local SilentAim = { target = nil, active = false }
+local SilentAim = { target = nil }
 
 local function silentTarget()
     if not Config.silent.enabled or not Auth.can(2) then return nil end
@@ -394,72 +409,60 @@ local function silentTarget()
     return nearestTarget(center, 180, Config.silent.maxDist, Config.silent.includeNPC, Config.silent.part)
 end
 
--- Hook: Workspace:Raycast
-local oldRaycast
-if Workspace.Raycast then
-    oldRaycast = Workspace.Raycast
-    Workspace.Raycast = function(self, origin, direction, params)
-        if Config.silent.enabled and Config.silent.raycast and Auth.can(2) then
-            local t = SilentAim.target
-            if t and t.part then
-                local headPos = t.part.Position
-                local newDir = (headPos - origin)
-                if newDir.Magnitude > 0.01 then
-                    newDir = newDir.Unit * direction.Magnitude
-                    return oldRaycast(self, origin, newDir, params)
-                end
-            end
-        end
-        return oldRaycast(self, origin, direction, params)
-    end
-end
-
--- Hook: legacy FindPartOnRay variants
-for _, name in ipairs({"FindPartOnRay", "FindPartOnRayWithIgnoreList", "FindPartOnRayWithWhitelist"}) do
-    if Workspace[name] then
-        local old = Workspace[name]
-        Workspace[name] = function(self, ray, ...)
-            if Config.silent.enabled and Config.silent.raycast and Auth.can(2) then
-                local t = SilentAim.target
-                if t and t.part then
-                    local origin = ray.Origin
-                    local dir = (t.part.Position - origin)
-                    if dir.Magnitude > 0.01 then
-                        ray = Ray.new(origin, dir.Unit * ray.Direction.Magnitude)
-                    end
-                end
-            end
-            return old(self, ray, ...)
-        end
-    end
-end
-
--- Hook: __namecall -> FireServer rewrite
 local oldNamecall
 oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
     local method = getnamecallmethod()
-    if method == "FireServer" and Config.silent.enabled and Config.silent.remote and Auth.can(2) then
+    if Config.silent.enabled and Auth.can(2) then
         local t = SilentAim.target
         if t and t.part then
-            local args = {...}
-            local changed = false
-            for i, a in ipairs(args) do
-                local ty = typeof(a)
-                if ty == "Vector3" then
-                    args[i] = t.part.Position
-                    changed = true
-                elseif ty == "Instance" then
-                    if a:IsA("BasePart") and a:IsDescendantOf(t.model) then
-                        args[i] = t.part
-                        changed = true
-                    elseif a:IsA("Humanoid") and a.Parent == t.model then
-                        args[i] = t.part
-                        changed = true
+            local headPos = t.part.Position
+
+            if method == "Raycast" and Config.silent.raycast then
+                local args = {...}
+                local origin, direction = args[1], args[2]
+                if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and direction.Magnitude > 0.01 then
+                    local newDir = (headPos - origin)
+                    if newDir.Magnitude > 0.01 then
+                        args[2] = newDir.Unit * direction.Magnitude
+                        return oldNamecall(self, table.unpack(args))
                     end
                 end
-            end
-            if changed then
-                return oldNamecall(self, unpack(args))
+
+            elseif (method == "FindPartOnRay"
+                or method == "FindPartOnRayWithIgnoreList"
+                or method == "FindPartOnRayWithWhitelist") and Config.silent.raycast then
+                local args = {...}
+                local ray = args[1]
+                if typeof(ray) == "Ray" then
+                    local origin = ray.Origin
+                    local dir = (headPos - origin)
+                    if dir.Magnitude > 0.01 then
+                        args[1] = Ray.new(origin, dir.Unit * ray.Direction.Magnitude)
+                        return oldNamecall(self, table.unpack(args))
+                    end
+                end
+
+            elseif method == "FireServer" and Config.silent.remote then
+                local args = {...}
+                local changed = false
+                for i, a in ipairs(args) do
+                    local ty = typeof(a)
+                    if ty == "Vector3" then
+                        args[i] = headPos
+                        changed = true
+                    elseif ty == "Instance" then
+                        if a:IsA("BasePart") and a:IsDescendantOf(t.model) then
+                            args[i] = t.part
+                            changed = true
+                        elseif a:IsA("Humanoid") and a.Parent == t.model then
+                            args[i] = t.part
+                            changed = true
+                        end
+                    end
+                end
+                if changed then
+                    return oldNamecall(self, table.unpack(args))
+                end
             end
         end
     end
@@ -474,7 +477,6 @@ end
 -- MODULE: UI
 --==================================================================
 local UI = {}
-UI.elements = {}
 
 local function make(class, props, parent)
     local o = Instance.new(class)
@@ -485,7 +487,7 @@ end
 
 local function makeToggle(parent, label, state, onChange)
     local row = make("Frame", {Size=UDim2.new(1,0,0,26), BackgroundTransparency=1}, parent)
-    local lbl = make("TextLabel", {Size=UDim2.new(1,-40,1,0), BackgroundTransparency=1,
+    make("TextLabel", {Size=UDim2.new(1,-40,1,0), BackgroundTransparency=1,
         Text=label, TextColor3=Color3.fromRGB(220,220,220), Font=Enum.Font.Gotham, TextSize=14,
         TextXAlignment=Enum.TextXAlignment.Left}, row)
     local btn = make("TextButton", {Size=UDim2.new(0,34,0,20), Position=UDim2.new(1,-34,0,3),
@@ -515,7 +517,7 @@ local function makeSlider(parent, label, min, max, value, onChange)
         BackgroundColor3=Color3.fromRGB(240,240,240), BorderSizePixel=0}, track)
     local dragging = false
     local function setFromX(x)
-        local rel = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+        local rel = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
         local v = min + (max - min) * rel
         fill.Size = UDim2.new(rel,0,1,0)
         knob.Position = UDim2.new(rel,-5,-0.5,0)
@@ -545,14 +547,9 @@ local function makeSection(parent, title, defaultOpen)
         BorderSizePixel=0}, holder)
     local content = make("Frame", {Size=UDim2.new(1,-12,0,0), Position=UDim2.new(0,6,0,28),
         BackgroundTransparency=1}, holder)
-    local layout = make("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,4)}, content)
+    make("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,4)}, content)
     local open = defaultOpen or false
     local function refresh()
-        local h = content.LayoutOrder and 0
-        local count = 0
-        for _, c in ipairs(content:GetChildren()) do
-            if c:IsA("Frame") then count = count + 1 end
-        end
         local total = 0
         for _, c in ipairs(content:GetChildren()) do
             if c:IsA("Frame") and c.Visible then total = total + c.Size.Y.Offset + 4 end
@@ -564,16 +561,13 @@ local function makeSection(parent, title, defaultOpen)
         open = not open
         refresh()
     end)
-    content.ChildAdded:Connect(function()
-        task.defer(refresh)
-    end)
+    content.ChildAdded:Connect(function() task.defer(refresh) end)
     content.ChildRemoved:Connect(refresh)
     refresh()
-    return content, refresh
+    return content
 end
 
 function UI.build()
-    -- Key screen
     local keyGui = make("ScreenGui", {Name="BAMN_Key", ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, GUIPARENT)
     local keyFrame = make("Frame", {Size=UDim2.new(0,320,0,170), Position=UDim2.new(0.5,-160,0.5,-85),
         BackgroundColor3=Color3.fromRGB(20,20,24), BorderSizePixel=0}, keyGui)
@@ -621,7 +615,7 @@ function UI.buildMain()
         BackgroundTransparency=1, Text="BY ANY MEANS NECESSARY 001",
         TextColor3=Color3.fromRGB(230,60,60), Font=Enum.Font.GothamBold, TextSize=13,
         TextXAlignment=Enum.TextXAlignment.Left}, titleBar)
-    local tierLabel = make("TextLabel", {Size=UDim2.new(0,80,1,0), Position=UDim2.new(1,-80,0,0),
+    make("TextLabel", {Size=UDim2.new(0,80,1,0), Position=UDim2.new(1,-80,0,0),
         BackgroundTransparency=1, Text=Auth.tier == 2 and "FULL" or "LIMITED",
         TextColor3=Color3.fromRGB(120,200,255), Font=Enum.Font.Gotham, TextSize=11}, titleBar)
     local closeBtn = make("TextButton", {Size=UDim2.new(0,28,0,28), Position=UDim2.new(1,-30,0,2),
@@ -629,7 +623,6 @@ function UI.buildMain()
         Font=Enum.Font.GothamBold, TextSize=16}, titleBar)
     closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
 
-    -- drag
     local dragging, dragStart, startPos
     titleBar.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -652,10 +645,9 @@ function UI.buildMain()
     local scroll = make("ScrollingFrame", {Size=UDim2.new(1,-12,1,-42), Position=UDim2.new(0,6,0,38),
         BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=4,
         CanvasSize=UDim2.new(0,0,0,0), AutomaticCanvasSize=Enum.AutomaticSize.Y}, frame)
-    local scrollLayout = make("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,6)}, scroll)
+    make("UIListLayout", {SortOrder=Enum.SortOrder.LayoutOrder, Padding=UDim.new(0,6)}, scroll)
 
-    -- ESP section
-    local espSec, espRefresh = makeSection(scroll, "ESP / CHAMS", true)
+    local espSec = makeSection(scroll, "ESP / CHAMS", true)
     makeToggle(espSec, "ESP Enabled", Config.esp.enabled, function(v) Config.esp.enabled = v end)
     makeToggle(espSec, "Players", Config.esp.players, function(v) Config.esp.players = v end)
     makeToggle(espSec, "NPC / AI", Config.esp.npcs, function(v) Config.esp.npcs = v end)
@@ -668,13 +660,11 @@ function UI.buildMain()
     makeSlider(espSec, "Max Distance", 50, 2000, Config.esp.maxDist, function(v) Config.esp.maxDist = v end)
     makeSlider(espSec, "Chams Transparency", 0, 1, Config.esp.transparency, function(v) Config.esp.transparency = v end)
 
-    -- Big Head
     local bhSec = makeSection(scroll, "BIG HEAD", false)
     makeToggle(bhSec, "Enabled", Config.bighead.enabled, function(v) Config.bighead.enabled = v end)
     makeSlider(bhSec, "Scale", Config.bighead.min, Config.bighead.max, Config.bighead.scale,
         function(v) Config.bighead.scale = v end)
 
-    -- Aim
     local aimSec = makeSection(scroll, "AIM ASSIST", false)
     makeToggle(aimSec, "Enabled", Config.aim.enabled, function(v) Config.aim.enabled = v end)
     makeSlider(aimSec, "Smoothing", 0.02, 1.0, Config.aim.smoothing, function(v) Config.aim.smoothing = v end)
@@ -682,7 +672,6 @@ function UI.buildMain()
     makeSlider(aimSec, "Max Distance", 50, 1000, Config.aim.maxDist, function(v) Config.aim.maxDist = v end)
     makeToggle(aimSec, "Include NPC", Config.aim.includeNPC, function(v) Config.aim.includeNPC = v end)
 
-    -- Regular Aim (tier 2)
     if Auth.can(2) then
         local raSec = makeSection(scroll, "REGULAR AIM", false)
         makeToggle(raSec, "Enabled", Config.regaim.enabled, function(v) Config.regaim.enabled = v end)
@@ -691,7 +680,6 @@ function UI.buildMain()
         makeSlider(raSec, "Max Distance", 50, 1000, Config.regaim.maxDist, function(v) Config.regaim.maxDist = v end)
         makeToggle(raSec, "Include NPC", Config.regaim.includeNPC, function(v) Config.regaim.includeNPC = v end)
 
-        -- Silent Aim (tier 2)
         local saSec = makeSection(scroll, "SILENT AIM", false)
         makeToggle(saSec, "Enabled", Config.silent.enabled, function(v) Config.silent.enabled = v end)
         makeToggle(saSec, "Raycast Hook", Config.silent.raycast, function(v) Config.silent.raycast = v end)
@@ -700,14 +688,12 @@ function UI.buildMain()
         makeSlider(saSec, "Max Distance", 50, 1000, Config.silent.maxDist, function(v) Config.silent.maxDist = v end)
     end
 
-    -- Reset
     local resetRow = make("Frame", {Size=UDim2.new(1,0,0,28), BackgroundTransparency=1}, scroll)
     local resetBtn = make("TextButton", {Size=UDim2.new(1,0,1,0), BackgroundColor3=Color3.fromRGB(60,30,30),
         Text="RESET SETTINGS", TextColor3=Color3.fromRGB(240,240,240), Font=Enum.Font.GothamBold,
         TextSize=12, BorderSizePixel=0}, resetRow)
     make("UICorner", {CornerRadius=UDim.new(0,4)}, resetBtn)
     resetBtn.MouseButton1Click:Connect(function()
-        -- simple reset of the live toggles by rebuilding
         gui:Destroy()
         ESP.clearAll()
         task.wait(0.1)
@@ -720,7 +706,6 @@ end
 --==================================================================
 UI.build()
 
--- Update loop
 RunService.RenderStepped:Connect(function()
     if Auth.tier == 0 then return end
     pcall(ESP.update)
