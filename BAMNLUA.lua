@@ -756,8 +756,8 @@ function UI.buildKeyScreen()
         if tier > 0 then
             status.Text = "ACCESS: " .. (tier == 2 and "FULL" or "LIMITED")
             status.TextColor3 = Color3.fromRGB(90, 220, 120)
-            task.delay(0.4, function()
-                gui:Destroy()
+                        gui:Destroy()
+            pcall(function()
                 UI.buildMain()
                 if Config.ui.watermark then UI.buildWatermark() end
             end)
