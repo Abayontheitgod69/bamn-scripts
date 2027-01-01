@@ -756,11 +756,19 @@ function UI.buildKeyScreen()
         if tier > 0 then
             status.Text = "ACCESS: " .. (tier == 2 and "FULL" or "LIMITED")
             status.TextColor3 = Color3.fromRGB(90, 220, 120)
-                        gui:Destroy()
-            pcall(function()
+            print("[BAMN] key ok, building panel...")
+            gui:Destroy()
+            local ok, err = xpcall(function()
                 UI.buildMain()
                 if Config.ui.watermark then UI.buildWatermark() end
+            end, function(e)
+                return e .. "\n" .. debug.traceback()
             end)
+            if not ok then
+                print("[BAMN] buildMain error: " .. tostring(err))
+            else
+                print("[BAMN] panel built")
+            end
         else
             status.Text = "INVALID KEY"
             status.TextColor3 = Color3.fromRGB(255, 90, 90)
