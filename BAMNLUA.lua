@@ -396,9 +396,10 @@ function RegAim.update()
 end
 
 --==================================================================
--- MODULE: SilentAim (unified __namecall hook)
+-- MODULE: SilentAim (unified __namecall hook, safe install)
 --==================================================================
-local SilentAim = { target = nil }
+local SilentAim = { target = nil, hooked = false }
+local oldNamecall
 
 local function silentTarget()
     if not Config.silent.enabled or not Auth.can(2) then return nil end
@@ -409,65 +410,82 @@ local function silentTarget()
     return nearestTarget(center, 180, Config.silent.maxDist, Config.silent.includeNPC, Config.silent.part)
 end
 
-local oldNamecall
-oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-    local method = getnamecallmethod()
-    if Config.silent.enabled and Auth.can(2) then
-        local t = SilentAim.target
-        if t and t.part then
-            local headPos = t.part.Position
+do
+    local env = (getgenv and getgenv()) or _G
+    local hookmm = (type(hookmetamethod) == "function" and hookmetamethod)
+        or (type(env.hookmetamethod) == "function" and env.hookmetamethod)
+        or (syn and type(syn.hookmetamethod) == "function" and syn.hookmetamethod)
+    local getncm = (type(getnamecallmethod) == "function" and getnamecallmethod)
+        or (type(env.getnamecallmethod) == "function" and env.getnamecallmethod)
+        or (syn and type(syn.getnamecallmethod) == "function" and syn.getnamecallmethod)
 
-            if method == "Raycast" and Config.silent.raycast then
-                local args = {...}
-                local origin, direction = args[1], args[2]
-                if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and direction.Magnitude > 0.01 then
-                    local newDir = (headPos - origin)
-                    if newDir.Magnitude > 0.01 then
-                        args[2] = newDir.Unit * direction.Magnitude
-                        return oldNamecall(self, table.unpack(args))
-                    end
-                end
+    if type(hookmm) == "function" then
+        local ok, res = pcall(function()
+            return hookmm(game, "__namecall", function(self, ...)
+                local method = getncm and getncm() or ""
+                if Config.silent.enabled and Auth.can(2) then
+                    local t = SilentAim.target
+                    if t and t.part then
+                        local headPos = t.part.Position
 
-            elseif (method == "FindPartOnRay"
-                or method == "FindPartOnRayWithIgnoreList"
-                or method == "FindPartOnRayWithWhitelist") and Config.silent.raycast then
-                local args = {...}
-                local ray = args[1]
-                if typeof(ray) == "Ray" then
-                    local origin = ray.Origin
-                    local dir = (headPos - origin)
-                    if dir.Magnitude > 0.01 then
-                        args[1] = Ray.new(origin, dir.Unit * ray.Direction.Magnitude)
-                        return oldNamecall(self, table.unpack(args))
-                    end
-                end
+                        if method == "Raycast" and Config.silent.raycast then
+                            local args = {...}
+                            local origin, direction = args[1], args[2]
+                            if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and direction.Magnitude > 0.01 then
+                                local newDir = (headPos - origin)
+                                if newDir.Magnitude > 0.01 then
+                                    args[2] = newDir.Unit * direction.Magnitude
+                                    return oldNamecall(self, table.unpack(args))
+                                end
+                            end
 
-            elseif method == "FireServer" and Config.silent.remote then
-                local args = {...}
-                local changed = false
-                for i, a in ipairs(args) do
-                    local ty = typeof(a)
-                    if ty == "Vector3" then
-                        args[i] = headPos
-                        changed = true
-                    elseif ty == "Instance" then
-                        if a:IsA("BasePart") and a:IsDescendantOf(t.model) then
-                            args[i] = t.part
-                            changed = true
-                        elseif a:IsA("Humanoid") and a.Parent == t.model then
-                            args[i] = t.part
-                            changed = true
+                        elseif (method == "FindPartOnRay"
+                            or method == "FindPartOnRayWithIgnoreList"
+                            or method == "FindPartOnRayWithWhitelist") and Config.silent.raycast then
+                            local args = {...}
+                            local ray = args[1]
+                            if typeof(ray) == "Ray" then
+                                local origin = ray.Origin
+                                local dir = (headPos - origin)
+                                if dir.Magnitude > 0.01 then
+                                    args[1] = Ray.new(origin, dir.Unit * ray.Direction.Magnitude)
+                                    return oldNamecall(self, table.unpack(args))
+                                end
+                            end
+
+                        elseif method == "FireServer" and Config.silent.remote then
+                            local args = {...}
+                            local changed = false
+                            for i, a in ipairs(args) do
+                                local ty = typeof(a)
+                                if ty == "Vector3" then
+                                    args[i] = headPos
+                                    changed = true
+                                elseif ty == "Instance" then
+                                    if a:IsA("BasePart") and a:IsDescendantOf(t.model) then
+                                        args[i] = t.part
+                                        changed = true
+                                    elseif a:IsA("Humanoid") and a.Parent == t.model then
+                                        args[i] = t.part
+                                        changed = true
+                                    end
+                                end
+                            end
+                            if changed then
+                                return oldNamecall(self, table.unpack(args))
+                            end
                         end
                     end
                 end
-                if changed then
-                    return oldNamecall(self, table.unpack(args))
-                end
-            end
+                return oldNamecall(self, ...)
+            end)
+        end)
+        if ok and type(res) == "function" then
+            oldNamecall = res
+            SilentAim.hooked = true
         end
     end
-    return oldNamecall(self, ...)
-end)
+end
 
 function SilentAim.update()
     SilentAim.target = silentTarget()
