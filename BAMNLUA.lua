@@ -997,7 +997,6 @@ function UI.buildMain()
     resetBtn.MouseButton1Click:Connect(function()
         gui:Destroy()
         ESP.clearAll()
-        task.wait(0.05)
         UI.buildMain()
     end)
 
