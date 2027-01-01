@@ -1,17 +1,16 @@
 --==================================================================
--- BY ANY MEANS NECESSARY 001 — v2
--- Solara / Luau executor build. R15 + R6. Local key auth.
+-- BY ANY MEANS NECESSARY 001 — v2 (clean full build)
 --==================================================================
 
 local SESSION = tick()
 if getgenv then getgenv().BAMN_SESSION = SESSION end
 
-local Players        = game:GetService("Players")
-local RunService     = game:GetService("RunService")
-local TweenService   = game:GetService("TweenService")
-local Workspace      = game:GetService("Workspace")
-local UserInputSvc   = game:GetService("UserInputService")
-local LocalPlayer    = Players.LocalPlayer
+local Players      = game:GetService("Players")
+local RunService   = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace    = game:GetService("Workspace")
+local UserInputSvc = game:GetService("UserInputService")
+local LocalPlayer  = Players.LocalPlayer
 
 local function getGuiParent()
     local ok, hui = pcall(function() return gethui() end)
@@ -41,9 +40,9 @@ local Config = {
     },
     bighead = { enabled = false, scale = 1.5, min = 0.5, max = 4.0 },
     aim = { enabled = false, smoothing = 0.25, fov = 120, maxDist = 500,
-            includeNPC = true, part = "Head", visibleCheck = false },
+            includeNPC = true, part = "Head" },
     regaim = { enabled = false, smoothing = 0.40, fov = 80, maxDist = 400,
-               includeNPC = true, part = "Head", visibleCheck = false },
+               includeNPC = true, part = "Head" },
     silent = { enabled = false, raycast = true, remote = true,
                maxDist = 600, includeNPC = true, part = "Head" },
     ui = { keybind = Enum.KeyCode.RightShift, watermark = true },
@@ -86,13 +85,12 @@ function Util.tween(obj, props, time)
 end
 
 --==================================================================
--- Targets (cached scan)
+-- Targets
 --==================================================================
 local Targets = { list = {}, nextScan = 0 }
 
 function Targets.refresh()
-    local out = {}
-    local seen = {}
+    local out, seen = {}, {}
     for _, p in ipairs(Players:GetPlayers()) do
         local ch = p.Character
         if ch and ch ~= LocalPlayer.Character and Util.alive(ch) then
@@ -110,9 +108,8 @@ function Targets.refresh()
 end
 
 function Targets.get()
-    local now = tick()
-    if now >= Targets.nextScan then
-        Targets.nextScan = now + 0.5
+    if tick() >= Targets.nextScan then
+        Targets.nextScan = tick() + 0.5
         Targets.refresh()
     end
     return Targets.list
@@ -122,13 +119,11 @@ end
 -- Auth
 --==================================================================
 local Auth = { tier = 0 }
-
 function Auth.validate(key)
     local t = Config.keys[key]
     if t then Auth.tier = t; return t end
     return 0
 end
-
 function Auth.can(tier) return Auth.tier >= tier end
 
 --==================================================================
@@ -151,20 +146,24 @@ local function newDrawing(class)
 end
 
 function ESP.build(model, isNPC)
-    local box    = newDrawing("Square")
-    local name   = newDrawing("Text")
-    local dist   = newDrawing("Text")
-    local health = newDrawing("Line")
-    local tracer = newDrawing("Line")
-    local hl     = Instance.new("Highlight")
-    hl.Name       = "BAMN_HL"
-    hl.FillColor  = isNPC and Config.esp.npcColor or Config.esp.color
-    hl.OutlineColor = Color3.fromRGB(0,0,0)
+    local hl = Instance.new("Highlight")
+    hl.Name = "BAMN_HL"
+    hl.FillColor = isNPC and Config.esp.npcColor or Config.esp.color
+    hl.OutlineColor = Color3.fromRGB(0, 0, 0)
     hl.FillTransparency = Config.esp.transparency
-    hl.DepthMode  = Enum.HighlightDepthMode.AlwaysOnTop
-    hl.Parent     = ESP.folder
-    local entry = { box = box, name = name, dist = dist, health = health,
-                    tracer = tracer, hl = hl, model = model, isNPC = isNPC }
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Parent = ESP.folder
+
+    local entry = {
+        box = newDrawing("Square"),
+        name = newDrawing("Text"),
+        dist = newDrawing("Text"),
+        health = newDrawing("Line"),
+        tracer = newDrawing("Line"),
+        hl = hl,
+        model = model,
+        isNPC = isNPC,
+    }
     ESP.drawings[model] = entry
     return entry
 end
@@ -184,13 +183,14 @@ end
 
 function ESP.clearAll()
     local keys = {}
-    for model in pairs(ESP.drawings) do table.insert(keys, model) end
-    for _, model in ipairs(keys) do ESP.destroy(model) end
+    for m in pairs(ESP.drawings) do table.insert(keys, m) end
+    for _, m in ipairs(keys) do ESP.destroy(m) end
 end
 
 function ESP.update()
     if not Config.esp.enabled or not Auth.can(1) then
-        ESP.clearAll(); return
+        ESP.clearAll()
+        return
     end
     local cam = Workspace.CurrentCamera
     if not cam then return end
@@ -198,9 +198,8 @@ function ESP.update()
 
     local seen = {}
     for _, t in ipairs(Targets.get()) do
-        local m, isNPC = t.model, t.isNPC
-        if (isNPC and Config.esp.npcs) or (not isNPC and Config.esp.players) then
-            seen[m] = isNPC
+        if (t.isNPC and Config.esp.npcs) or (not t.isNPC and Config.esp.players) then
+            seen[t.model] = t.isNPC
         end
     end
 
@@ -215,25 +214,23 @@ function ESP.update()
         local head = m:FindFirstChild("Head")
         local root = m:FindFirstChild("HumanoidRootPart") or head
         if head and root then
-            local headPos = head.Position
-            local rootPos = root.Position
-            local distStuds = (rootPos - localPos).Magnitude
-            local visible = distStuds <= Config.esp.maxDist
-
-            if not visible then
-                for _, d in ipairs({e.box, e.name, e.dist, e.health, e.tracer}) do
-                    if d then d.Visible = false end
-                end
+            local distStuds = (root.Position - localPos).Magnitude
+            if distStuds > Config.esp.maxDist then
+                if e.box then e.box.Visible = false end
+                if e.name then e.name.Visible = false end
+                if e.dist then e.dist.Visible = false end
+                if e.health then e.health.Visible = false end
+                if e.tracer then e.tracer.Visible = false end
                 if e.hl then e.hl.Enabled = false end
             else
-                local headTop = headPos + Vector3.new(0, head.Size.Y/2, 0)
-                local feet    = rootPos - Vector3.new(0, 2.5, 0)
+                local headTop = head.Position + Vector3.new(0, head.Size.Y / 2, 0)
+                local feet = root.Position - Vector3.new(0, 2.5, 0)
                 local hTop, on1 = cam:WorldToViewportPoint(headTop)
                 local hBot, on2 = cam:WorldToViewportPoint(feet)
                 if on1 and on2 and hTop.Z > 0 and hBot.Z > 0 then
                     local h = math.abs(hBot.Y - hTop.Y)
                     local w = h * 0.55
-                    local x = hTop.X - w/2
+                    local x = hTop.X - w / 2
                     local y = hTop.Y
                     local color = isNPC and Config.esp.npcColor or Config.esp.color
                     if Config.esp.team and Util.sameTeam(m) then color = Config.esp.teamColor end
@@ -257,7 +254,7 @@ function ESP.update()
                     if e.dist then
                         e.dist.Visible = Config.esp.distance
                         e.dist.Text = string.format("%d studs", math.floor(distStuds))
-                        e.dist.Color = Color3.fromRGB(230,230,230)
+                        e.dist.Color = Color3.fromRGB(230, 230, 230)
                         e.dist.Size = 12
                         e.dist.Center = true
                         e.dist.Outline = true
@@ -267,21 +264,23 @@ function ESP.update()
                         local hum = m:FindFirstChildOfClass("Humanoid")
                         local hp = hum and (hum.Health / math.max(hum.MaxHealth, 1)) or 1
                         e.health.Visible = Config.esp.health
-                        e.health.Color = hp > 0.5 and Color3.fromRGB(60,220,80) or Color3.fromRGB(230,60,60)
+                        e.health.Color = hp > 0.5 and Color3.fromRGB(60, 220, 80) or Color3.fromRGB(230, 60, 60)
                         e.health.Thickness = 2
                         e.health.From = Vector2.new(x - 5, y + h)
-                        e.health.To   = Vector2.new(x - 5, y + h - (h * hp))
+                        e.health.To = Vector2.new(x - 5, y + h - (h * hp))
                     end
                     if e.tracer then
                         e.tracer.Visible = Config.esp.tracers
                         e.tracer.Color = color
                         e.tracer.Thickness = 1
-                        e.tracer.From = Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y)
+                        e.tracer.From = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y)
                         e.tracer.To = Vector2.new(hTop.X, y + h)
                     end
                     if e.hl then
                         e.hl.Enabled = Config.esp.chams
                         e.hl.Adornee = m
+                        e.hl.FillTransparency = Config.esp.transparency
+                        e.hl.FillColor = color
                     end
                 end
             end
@@ -290,7 +289,7 @@ function ESP.update()
 end
 
 --==================================================================
--- BigHead (R15 via HeadScale, R6 via Size)
+-- BigHead (R15 HeadScale + R6 Size)
 --==================================================================
 local BigHead = { orig = {}, neckC0 = {} }
 
@@ -298,12 +297,9 @@ local function applyHead(char, scale)
     local hum = char:FindFirstChildOfClass("Humanoid")
     local head = char:FindFirstChild("Head")
     if not head then return end
-
     if hum and hum.RigType == Enum.HumanoidRigType.R15 then
-        local ok = pcall(function() hum.HeadScale = scale end)
-        if ok then return end
+        if pcall(function() hum.HeadScale = scale end) then return end
     end
-
     if not BigHead.orig[head] then
         BigHead.orig[head] = head.Size
         local neck = head:FindFirstChild("Neck") or char:FindFirstChild("Neck")
@@ -313,8 +309,7 @@ local function applyHead(char, scale)
     head.Size = Vector3.new(o.X * scale, o.Y * scale, o.Z * scale)
     local neck = head:FindFirstChild("Neck") or char:FindFirstChild("Neck")
     if neck and BigHead.neckC0[head] then
-        local base = BigHead.neckC0[head]
-        neck.C0 = base + Vector3.new(0, (head.Size.Y - o.Y) / 2, 0)
+        neck.C0 = BigHead.neckC0[head] + Vector3.new(0, (head.Size.Y - o.Y) / 2, 0)
     end
 end
 
@@ -322,17 +317,12 @@ local function restoreHead(char)
     local hum = char:FindFirstChildOfClass("Humanoid")
     local head = char:FindFirstChild("Head")
     if not head then return end
-
     if hum and hum.RigType == Enum.HumanoidRigType.R15 then
         pcall(function() hum.HeadScale = 1 end)
     end
-    if BigHead.orig[head] then
-        head.Size = BigHead.orig[head]
-    end
+    if BigHead.orig[head] then head.Size = BigHead.orig[head] end
     local neck = head:FindFirstChild("Neck") or char:FindFirstChild("Neck")
-    if neck and BigHead.neckC0[head] then
-        neck.C0 = BigHead.neckC0[head]
-    end
+    if neck and BigHead.neckC0[head] then neck.C0 = BigHead.neckC0[head] end
 end
 
 function BigHead.update()
@@ -344,8 +334,7 @@ function BigHead.update()
     end
     for _, c in ipairs(chars) do
         if Config.bighead.enabled then
-            local s = math.clamp(Config.bighead.scale, Config.bighead.min, Config.bighead.max)
-            applyHead(c, s)
+            applyHead(c, math.clamp(Config.bighead.scale, Config.bighead.min, Config.bighead.max))
         else
             restoreHead(c)
         end
@@ -361,9 +350,8 @@ local function nearestTarget(center2D, fov, maxDist, includeNPC, partName)
     local best, bestScore = nil, math.huge
     local localPos = cam.CFrame.Position
     for _, t in ipairs(Targets.get()) do
-        local m, isNPC = t.model, t.isNPC
-        if (not isNPC) or includeNPC then
-            local part = Util.getPart(m, partName)
+        if (not t.isNPC) or includeNPC then
+            local part = Util.getPart(t.model, partName)
             if part then
                 local dist = (part.Position - localPos).Magnitude
                 if dist <= maxDist then
@@ -372,7 +360,7 @@ local function nearestTarget(center2D, fov, maxDist, includeNPC, partName)
                         local d2 = (Vector2.new(sp.X, sp.Y) - center2D).Magnitude
                         if d2 <= fov and d2 < bestScore then
                             bestScore = d2
-                            best = { model = m, part = part, screen = Vector2.new(sp.X, sp.Y) }
+                            best = { model = t.model, part = part, screen = Vector2.new(sp.X, sp.Y) }
                         end
                     end
                 end
@@ -383,7 +371,7 @@ local function nearestTarget(center2D, fov, maxDist, includeNPC, partName)
 end
 
 --==================================================================
--- Aim
+-- Aim / Regular Aim
 --==================================================================
 local Aim = { target = nil }
 function Aim.update()
@@ -391,35 +379,28 @@ function Aim.update()
     local cam = Workspace.CurrentCamera
     if not cam then return end
     local vp = cam.ViewportSize
-    local center = Vector2.new(vp.X/2, vp.Y/2)
-    local t = nearestTarget(center, Config.aim.fov, Config.aim.maxDist, Config.aim.includeNPC, Config.aim.part)
+    local t = nearestTarget(Vector2.new(vp.X / 2, vp.Y / 2), Config.aim.fov, Config.aim.maxDist, Config.aim.includeNPC, Config.aim.part)
     Aim.target = t
     if t then
-        local goal = CFrame.new(cam.CFrame.Position, t.part.Position)
-        cam.CFrame = cam.CFrame:Lerp(goal, Config.aim.smoothing)
+        cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, t.part.Position), Config.aim.smoothing)
     end
 end
 
---==================================================================
--- Regular Aim
---==================================================================
 local RegAim = { target = nil }
 function RegAim.update()
     if not Config.regaim.enabled or not Auth.can(2) then RegAim.target = nil; return end
     local cam = Workspace.CurrentCamera
     if not cam then return end
     local vp = cam.ViewportSize
-    local center = Vector2.new(vp.X/2, vp.Y/2)
-    local t = nearestTarget(center, Config.regaim.fov, Config.regaim.maxDist, Config.regaim.includeNPC, Config.regaim.part)
+    local t = nearestTarget(Vector2.new(vp.X / 2, vp.Y / 2), Config.regaim.fov, Config.regaim.maxDist, Config.regaim.includeNPC, Config.regaim.part)
     RegAim.target = t
     if t then
-        local goal = CFrame.new(cam.CFrame.Position, t.part.Position)
-        cam.CFrame = cam.CFrame:Lerp(goal, Config.regaim.smoothing)
+        cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, t.part.Position), Config.regaim.smoothing)
     end
 end
 
 --==================================================================
--- SilentAim (chain: hookmetamethod -> manual metatable)
+-- SilentAim (Solara-safe hook chain)
 --==================================================================
 local SilentAim = { target = nil, hooked = false, method = "none" }
 local oldNamecall
@@ -429,11 +410,10 @@ local function silentTarget()
     local cam = Workspace.CurrentCamera
     if not cam then return nil end
     local vp = cam.ViewportSize
-    local center = Vector2.new(vp.X/2, vp.Y/2)
-    return nearestTarget(center, 180, Config.silent.maxDist, Config.silent.includeNPC, Config.silent.part)
+    return nearestTarget(Vector2.new(vp.X / 2, vp.Y / 2), 180, Config.silent.maxDist, Config.silent.includeNPC, Config.silent.part)
 end
 
-local function rewriteArgs(self, method, ...)
+local function rewriteArgs(method, ...)
     local args = {...}
     local t = SilentAim.target
     if not t or not t.part then return nil end
@@ -442,7 +422,7 @@ local function rewriteArgs(self, method, ...)
     if method == "Raycast" and Config.silent.raycast then
         local origin, direction = args[1], args[2]
         if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and direction.Magnitude > 0.01 then
-            local newDir = (headPos - origin)
+            local newDir = headPos - origin
             if newDir.Magnitude > 0.01 then
                 args[2] = newDir.Unit * direction.Magnitude
                 return args
@@ -451,14 +431,12 @@ local function rewriteArgs(self, method, ...)
         return nil
     end
 
-    if (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList"
-        or method == "FindPartOnRayWithWhitelist") and Config.silent.raycast then
+    if (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") and Config.silent.raycast then
         local ray = args[1]
         if typeof(ray) == "Ray" then
-            local origin = ray.Origin
-            local dir = (headPos - origin)
+            local dir = headPos - ray.Origin
             if dir.Magnitude > 0.01 then
-                args[1] = Ray.new(origin, dir.Unit * ray.Direction.Magnitude)
+                args[1] = Ray.new(ray.Origin, dir.Unit * ray.Direction.Magnitude)
                 return args
             end
         end
@@ -473,10 +451,7 @@ local function rewriteArgs(self, method, ...)
                 args[i] = headPos
                 changed = true
             elseif ty == "Instance" then
-                if a:IsA("BasePart") and a:IsDescendantOf(t.model) then
-                    args[i] = t.part
-                    changed = true
-                elseif a:IsA("Humanoid") and a.Parent == t.model then
+                if (a:IsA("BasePart") and a:IsDescendantOf(t.model)) or (a:IsA("Humanoid") and a.Parent == t.model) then
                     args[i] = t.part
                     changed = true
                 end
@@ -503,7 +478,7 @@ local function installHook()
         end
         local method = getncm and getncm() or ""
         if Config.silent.enabled and Auth.can(2) and SilentAim.target then
-            local newArgs = rewriteArgs(self, method, ...)
+            local newArgs = rewriteArgs(method, ...)
             if newArgs then
                 return oldNamecall(self, table.unpack(newArgs))
             end
@@ -555,17 +530,10 @@ function SilentAim.update()
 end
 
 --==================================================================
--- UI helpers
+-- UI Helpers
 --==================================================================
-local UI = {}
-UI.gui = nil
-UI.frame = nil
-UI.contentFrames = {}
-UI.activeTab = nil
-UI.watermarkGui = nil
-UI.watermarkFrame = nil
-UI.fpsLabel = nil
-UI.playersLabel = nil
+local UI = { gui = nil, frame = nil, contentFrames = {}, activeTab = nil,
+             watermarkGui = nil, fpsLabel = nil, playersLabel = nil }
 
 local function make(class, props, parent)
     local o = Instance.new(class)
@@ -580,7 +548,7 @@ end
 
 local function stroke(obj, color, thickness)
     return make("UIStroke", {
-        Color = color or Color3.fromRGB(45,45,55),
+        Color = color or Color3.fromRGB(45, 45, 55),
         Thickness = thickness or 1,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, obj)
@@ -589,38 +557,30 @@ end
 local function makeToggle(parent, label, state, onChange)
     local row = make("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1 }, parent)
     make("TextLabel", {
-        Size = UDim2.new(1, -64, 1, 0),
-        BackgroundTransparency = 1,
-        Text = label,
-        TextColor3 = Color3.fromRGB(220,220,230),
-        Font = Enum.Font.Gotham,
-        TextSize = 14,
-        TextXAlignment = Enum.TextXAlignment.Left,
+        Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1,
+        Text = label, TextColor3 = Color3.fromRGB(220, 220, 230),
+        Font = Enum.Font.Gotham, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
     }, row)
     local track = make("Frame", {
-        Size = UDim2.new(0, 42, 0, 20),
-        Position = UDim2.new(1, -42, 0.5, -10),
-        BackgroundColor3 = state and Color3.fromRGB(220,45,45) or Color3.fromRGB(50,50,60),
+        Size = UDim2.new(0, 42, 0, 20), Position = UDim2.new(1, -42, 0.5, -10),
+        BackgroundColor3 = state and Color3.fromRGB(220, 45, 45) or Color3.fromRGB(50, 50, 60),
         BorderSizePixel = 0,
     }, row)
     corner(track, 10)
     local knob = make("Frame", {
         Size = UDim2.new(0, 16, 0, 16),
         Position = UDim2.new(0, state and 24 or 2, 0.5, -8),
-        BackgroundColor3 = Color3.fromRGB(240,240,245),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(240, 240, 245), BorderSizePixel = 0,
     }, track)
     corner(knob, 8)
     local btn = make("TextButton", {
-        Size = UDim2.new(0, 42, 0, 20),
-        Position = UDim2.new(1, -42, 0.5, -10),
-        BackgroundTransparency = 1,
-        Text = "",
+        Size = UDim2.new(0, 42, 0, 20), Position = UDim2.new(1, -42, 0.5, -10),
+        BackgroundTransparency = 1, Text = "",
     }, row)
     local on = state
     btn.MouseButton1Click:Connect(function()
         on = not on
-        Util.tween(track, { BackgroundColor3 = on and Color3.fromRGB(220,45,45) or Color3.fromRGB(50,50,60) }, 0.15)
+        Util.tween(track, { BackgroundColor3 = on and Color3.fromRGB(220, 45, 45) or Color3.fromRGB(50, 50, 60) }, 0.15)
         Util.tween(knob, { Position = UDim2.new(0, on and 24 or 2, 0.5, -8) }, 0.15)
         onChange(on)
     end)
@@ -630,44 +590,31 @@ end
 local function makeSlider(parent, label, min, max, value, onChange)
     local row = make("Frame", { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1 }, parent)
     make("TextLabel", {
-        Size = UDim2.new(1, -60, 0, 18),
-        BackgroundTransparency = 1,
-        Text = label,
-        TextColor3 = Color3.fromRGB(220,220,230),
-        Font = Enum.Font.Gotham,
-        TextSize = 13,
-        TextXAlignment = Enum.TextXAlignment.Left,
+        Size = UDim2.new(1, -60, 0, 18), BackgroundTransparency = 1,
+        Text = label, TextColor3 = Color3.fromRGB(220, 220, 230),
+        Font = Enum.Font.Gotham, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
     }, row)
     local valBox = make("TextLabel", {
-        Size = UDim2.new(0, 52, 0, 18),
-        Position = UDim2.new(1, -52, 0, 0),
-        BackgroundColor3 = Color3.fromRGB(32,32,40),
-        Text = string.format("%.2f", value),
-        TextColor3 = Color3.fromRGB(240,240,245),
-        Font = Enum.Font.Gotham,
-        TextSize = 12,
-        BorderSizePixel = 0,
+        Size = UDim2.new(0, 52, 0, 18), Position = UDim2.new(1, -52, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(32, 32, 40),
+        Text = string.format("%.2f", value), TextColor3 = Color3.fromRGB(240, 240, 245),
+        Font = Enum.Font.Gotham, TextSize = 12, BorderSizePixel = 0,
     }, row)
     corner(valBox, 4)
     local track = make("Frame", {
-        Size = UDim2.new(1, 0, 0, 6),
-        Position = UDim2.new(0, 0, 0, 28),
-        BackgroundColor3 = Color3.fromRGB(45,45,55),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 28),
+        BackgroundColor3 = Color3.fromRGB(45, 45, 55), BorderSizePixel = 0,
     }, row)
     corner(track, 3)
     local rel0 = (value - min) / (max - min)
     local fill = make("Frame", {
         Size = UDim2.new(rel0, 0, 1, 0),
-        BackgroundColor3 = Color3.fromRGB(220,45,45),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(220, 45, 45), BorderSizePixel = 0,
     }, track)
     corner(fill, 3)
     local knob = make("Frame", {
-        Size = UDim2.new(0, 12, 0, 12),
-        Position = UDim2.new(rel0, -6, 0.5, -6),
-        BackgroundColor3 = Color3.fromRGB(240,240,245),
-        BorderSizePixel = 0,
+        Size = UDim2.new(0, 12, 0, 12), Position = UDim2.new(rel0, -6, 0.5, -6),
+        BackgroundColor3 = Color3.fromRGB(240, 240, 245), BorderSizePixel = 0,
     }, track)
     corner(knob, 6)
 
@@ -699,10 +646,8 @@ end
 
 local function makeTabs(parent, names, onSelect)
     local bar = make("Frame", {
-        Size = UDim2.new(1, 0, 0, 34),
-        Position = UDim2.new(0, 0, 0, 40),
-        BackgroundColor3 = Color3.fromRGB(20,20,26),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 0, 40),
+        BackgroundColor3 = Color3.fromRGB(20, 20, 26), BorderSizePixel = 0,
     }, parent)
     make("UIListLayout", {
         FillDirection = Enum.FillDirection.Horizontal,
@@ -711,16 +656,14 @@ local function makeTabs(parent, names, onSelect)
     }, bar)
     make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, bar)
     make("Frame", {
-        Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.new(0, 0, 1, 0),
-        BackgroundColor3 = Color3.fromRGB(40,40,52),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, 0),
+        BackgroundColor3 = Color3.fromRGB(40, 40, 52), BorderSizePixel = 0,
     }, bar)
 
     local buttons = {}
     local function setActive(name)
         for n, bb in pairs(buttons) do
-            bb.TextColor3 = (n == name) and Color3.fromRGB(240,240,245) or Color3.fromRGB(140,140,155)
+            bb.TextColor3 = (n == name) and Color3.fromRGB(240, 240, 245) or Color3.fromRGB(140, 140, 155)
             local u = bb:FindFirstChild("Underline")
             if u then u.Visible = (n == name) end
         end
@@ -728,28 +671,16 @@ local function makeTabs(parent, names, onSelect)
 
     for i, name in ipairs(names) do
         local b = make("TextButton", {
-            Size = UDim2.new(0, 78, 1, 0),
-            BackgroundTransparency = 1,
-            Text = name,
-            TextColor3 = Color3.fromRGB(140,140,155),
-            Font = Enum.Font.GothamBold,
-            TextSize = 12,
-            LayoutOrder = i,
+            Size = UDim2.new(0, 78, 1, 0), BackgroundTransparency = 1,
+            Text = name, TextColor3 = Color3.fromRGB(140, 140, 155),
+            Font = Enum.Font.GothamBold, TextSize = 12, LayoutOrder = i,
         }, bar)
-        local underline = make("Frame", {
-            Name = "Underline",
-            Size = UDim2.new(1, -12, 0, 2),
+        make("Frame", {
+            Name = "Underline", Size = UDim2.new(1, -12, 0, 2),
             Position = UDim2.new(0, 6, 1, -2),
-            BackgroundColor3 = Color3.fromRGB(220,45,45),
-            BorderSizePixel = 0,
-            Visible = false,
+            BackgroundColor3 = Color3.fromRGB(220, 45, 45),
+            BorderSizePixel = 0, Visible = false,
         }, b)
-        b.MouseEnter:Connect(function()
-            if UI.activeTab ~= name then b.TextColor3 = Color3.fromRGB(200,200,210) end
-        end)
-        b.MouseLeave:Connect(function()
-            if UI.activeTab ~= name then b.TextColor3 = Color3.fromRGB(140,140,155) end
-        end)
         b.MouseButton1Click:Connect(function()
             UI.activeTab = name
             setActive(name)
@@ -768,7 +699,7 @@ function UI.showTab(name)
 end
 
 --==================================================================
--- Key screen
+-- Key Screen
 --==================================================================
 function UI.buildKeyScreen()
     local gui = make("ScreenGui", {
@@ -779,85 +710,60 @@ function UI.buildKeyScreen()
     local frame = make("Frame", {
         Size = UDim2.new(0, 340, 0, 200),
         Position = UDim2.new(0.5, -170, 0.5, -100),
-        BackgroundColor3 = Color3.fromRGB(16,16,20),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(16, 16, 20), BorderSizePixel = 0,
     }, gui)
     corner(frame, 10)
-    stroke(frame, Color3.fromRGB(40,40,52), 1)
+    stroke(frame, Color3.fromRGB(40, 40, 52), 1)
 
     make("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 44),
-        BackgroundTransparency = 1,
-        Text = "◆ BAMN 001",
-        TextColor3 = Color3.fromRGB(220,45,45),
-        Font = Enum.Font.GothamBold,
-        TextSize = 20,
+        Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1,
+        Text = "◆ BAMN 001", TextColor3 = Color3.fromRGB(220, 45, 45),
+        Font = Enum.Font.GothamBold, TextSize = 20,
     }, frame)
-
     make("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 16),
-        Position = UDim2.new(0, 0, 0, 44),
-        BackgroundTransparency = 1,
-        Text = "KEY REQUIRED",
-        TextColor3 = Color3.fromRGB(120,120,135),
-        Font = Enum.Font.Gotham,
-        TextSize = 10,
+        Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 0, 44),
+        BackgroundTransparency = 1, Text = "KEY REQUIRED",
+        TextColor3 = Color3.fromRGB(120, 120, 135), Font = Enum.Font.Gotham, TextSize = 10,
     }, frame)
 
     local box = make("TextBox", {
-        Size = UDim2.new(1, -40, 0, 36),
-        Position = UDim2.new(0, 20, 0, 74),
-        BackgroundColor3 = Color3.fromRGB(28,28,36),
-        Text = "",
-        PlaceholderText = "Enter key...",
-        PlaceholderColor3 = Color3.fromRGB(90,90,105),
-        TextColor3 = Color3.fromRGB(240,240,245),
-        Font = Enum.Font.Gotham,
-        TextSize = 14,
-        BorderSizePixel = 0,
-        ClearTextOnFocus = false,
+        Size = UDim2.new(1, -40, 0, 36), Position = UDim2.new(0, 20, 0, 74),
+        BackgroundColor3 = Color3.fromRGB(28, 28, 36), Text = "",
+        PlaceholderText = "Enter key...", PlaceholderColor3 = Color3.fromRGB(90, 90, 105),
+        TextColor3 = Color3.fromRGB(240, 240, 245), Font = Enum.Font.Gotham,
+        TextSize = 14, BorderSizePixel = 0, ClearTextOnFocus = false,
     }, frame)
     corner(box, 6)
-    stroke(box, Color3.fromRGB(45,45,55), 1)
+    stroke(box, Color3.fromRGB(45, 45, 55), 1)
 
     local status = make("TextLabel", {
-        Size = UDim2.new(1, -40, 0, 18),
-        Position = UDim2.new(0, 20, 0, 114),
-        BackgroundTransparency = 1,
-        Text = "",
-        TextColor3 = Color3.fromRGB(255,90,90),
-        Font = Enum.Font.Gotham,
-        TextSize = 11,
+        Size = UDim2.new(1, -40, 0, 18), Position = UDim2.new(0, 20, 0, 114),
+        BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(255, 90, 90),
+        Font = Enum.Font.Gotham, TextSize = 11,
     }, frame)
 
     local go = make("TextButton", {
-        Size = UDim2.new(0, 140, 0, 36),
-        Position = UDim2.new(0.5, -70, 0, 140),
-        BackgroundColor3 = Color3.fromRGB(220,45,45),
-        Text = "UNLOCK",
-        TextColor3 = Color3.fromRGB(255,255,255),
-        Font = Enum.Font.GothamBold,
-        TextSize = 13,
-        BorderSizePixel = 0,
+        Size = UDim2.new(0, 140, 0, 36), Position = UDim2.new(0.5, -70, 0, 140),
+        BackgroundColor3 = Color3.fromRGB(220, 45, 45), Text = "UNLOCK",
+        TextColor3 = Color3.fromRGB(255, 255, 255), Font = Enum.Font.GothamBold,
+        TextSize = 13, BorderSizePixel = 0,
     }, frame)
     corner(go, 6)
-    go.MouseEnter:Connect(function() Util.tween(go, { BackgroundColor3 = Color3.fromRGB(255,70,70) }, 0.15) end)
-    go.MouseLeave:Connect(function() Util.tween(go, { BackgroundColor3 = Color3.fromRGB(220,45,45) }, 0.15) end)
 
     local function tryUnlock()
         local key = (box.Text:gsub("%s+", ""))
         local tier = Auth.validate(key)
         if tier > 0 then
             status.Text = "ACCESS: " .. (tier == 2 and "FULL" or "LIMITED")
-            status.TextColor3 = Color3.fromRGB(90,220,120)
-            task.delay(0.5, function()
+            status.TextColor3 = Color3.fromRGB(90, 220, 120)
+            task.delay(0.4, function()
                 gui:Destroy()
                 UI.buildMain()
                 if Config.ui.watermark then UI.buildWatermark() end
             end)
         else
             status.Text = "INVALID KEY"
-            status.TextColor3 = Color3.fromRGB(255,90,90)
+            status.TextColor3 = Color3.fromRGB(255, 90, 90)
         end
     end
 
@@ -877,27 +783,21 @@ function UI.buildWatermark()
     }, GUIPARENT)
     UI.watermarkGui = gui
     local frame = make("Frame", {
-        Size = UDim2.new(0, 220, 0, 26),
-        Position = UDim2.new(0, 12, 0, 12),
-        BackgroundColor3 = Color3.fromRGB(16,16,20),
-        BackgroundTransparency = 0.15,
+        Size = UDim2.new(0, 220, 0, 26), Position = UDim2.new(0, 12, 0, 12),
+        BackgroundColor3 = Color3.fromRGB(16, 16, 20), BackgroundTransparency = 0.15,
         BorderSizePixel = 0,
     }, gui)
     corner(frame, 6)
-    stroke(frame, Color3.fromRGB(60,30,30), 1)
+    stroke(frame, Color3.fromRGB(60, 30, 30), 1)
     make("TextLabel", {
-        Size = UDim2.new(1, 0, 1, 0),
-        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
         Text = "◆ BAMN 001  |  " .. (Auth.tier == 2 and "FULL" or "LIMITED"),
-        TextColor3 = Color3.fromRGB(230,60,60),
-        Font = Enum.Font.GothamBold,
-        TextSize = 11,
+        TextColor3 = Color3.fromRGB(230, 60, 60), Font = Enum.Font.GothamBold, TextSize = 11,
     }, frame)
-    UI.watermarkFrame = frame
 end
 
 --==================================================================
--- Main panel
+-- Main Panel
 --==================================================================
 function UI.buildMain()
     local gui = make("ScreenGui", {
@@ -909,67 +809,47 @@ function UI.buildMain()
     local frame = make("Frame", {
         Size = UDim2.new(0, 420, 0, 560),
         Position = UDim2.new(0.5, -210, 0.5, -280),
-        BackgroundColor3 = Color3.fromRGB(16,16,20),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(16, 16, 20), BorderSizePixel = 0,
     }, gui)
     corner(frame, 10)
-    stroke(frame, Color3.fromRGB(40,40,52), 1)
+    stroke(frame, Color3.fromRGB(40, 40, 52), 1)
     UI.frame = frame
 
-    -- Title bar
     local titleBar = make("Frame", {
         Size = UDim2.new(1, 0, 0, 40),
-        BackgroundColor3 = Color3.fromRGB(22,22,28),
-        BorderSizePixel = 0,
+        BackgroundColor3 = Color3.fromRGB(22, 22, 28), BorderSizePixel = 0,
     }, frame)
     corner(titleBar, 10)
     make("Frame", {
-        Size = UDim2.new(1, 0, 0, 10),
-        Position = UDim2.new(0, 0, 1, -10),
-        BackgroundColor3 = Color3.fromRGB(22,22,28),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 10), Position = UDim2.new(0, 0, 1, -10),
+        BackgroundColor3 = Color3.fromRGB(22, 22, 28), BorderSizePixel = 0,
     }, titleBar)
 
     make("TextLabel", {
-        Size = UDim2.new(0, 200, 1, 0),
-        Position = UDim2.new(0, 14, 0, 0),
-        BackgroundTransparency = 1,
-        Text = "◆ BAMN 001",
-        TextColor3 = Color3.fromRGB(220,45,45),
-        Font = Enum.Font.GothamBold,
-        TextSize = 15,
-        TextXAlignment = Enum.TextXAlignment.Left,
+        Size = UDim2.new(0, 200, 1, 0), Position = UDim2.new(0, 14, 0, 0),
+        BackgroundTransparency = 1, Text = "◆ BAMN 001",
+        TextColor3 = Color3.fromRGB(220, 45, 45), Font = Enum.Font.GothamBold,
+        TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left,
     }, titleBar)
 
     local tierBadge = make("TextLabel", {
-        Size = UDim2.new(0, 76, 0, 20),
-        Position = UDim2.new(1, -136, 0.5, -10),
-        BackgroundColor3 = Color3.fromRGB(30,30,40),
+        Size = UDim2.new(0, 76, 0, 20), Position = UDim2.new(1, -136, 0.5, -10),
+        BackgroundColor3 = Color3.fromRGB(30, 30, 40),
         Text = Auth.tier == 2 and "FULL" or "LIMITED",
-        TextColor3 = Auth.tier == 2 and Color3.fromRGB(120,220,120) or Color3.fromRGB(255,180,60),
-        Font = Enum.Font.GothamBold,
-        TextSize = 10,
-        BorderSizePixel = 0,
+        TextColor3 = Auth.tier == 2 and Color3.fromRGB(120, 220, 120) or Color3.fromRGB(255, 180, 60),
+        Font = Enum.Font.GothamBold, TextSize = 10, BorderSizePixel = 0,
     }, titleBar)
     corner(tierBadge, 4)
 
     local minBtn = make("TextButton", {
-        Size = UDim2.new(0, 26, 0, 26),
-        Position = UDim2.new(1, -56, 0.5, -13),
-        BackgroundTransparency = 1,
-        Text = "—",
-        TextColor3 = Color3.fromRGB(180,180,190),
-        Font = Enum.Font.GothamBold,
-        TextSize = 16,
+        Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(1, -56, 0.5, -13),
+        BackgroundTransparency = 1, Text = "—",
+        TextColor3 = Color3.fromRGB(180, 180, 190), Font = Enum.Font.GothamBold, TextSize = 16,
     }, titleBar)
     local closeBtn = make("TextButton", {
-        Size = UDim2.new(0, 26, 0, 26),
-        Position = UDim2.new(1, -28, 0.5, -13),
-        BackgroundTransparency = 1,
-        Text = "✕",
-        TextColor3 = Color3.fromRGB(200,60,60),
-        Font = Enum.Font.GothamBold,
-        TextSize = 14,
+        Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(1, -28, 0.5, -13),
+        BackgroundTransparency = 1, Text = "✕",
+        TextColor3 = Color3.fromRGB(200, 60, 60), Font = Enum.Font.GothamBold, TextSize = 14,
     }, titleBar)
 
     minBtn.MouseButton1Click:Connect(function()
@@ -988,7 +868,6 @@ function UI.buildMain()
         if UI.watermarkGui then UI.watermarkGui:Destroy() end
     end)
 
-    -- Drag
     local dragging, dragStart, startPos
     titleBar.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -1008,34 +887,21 @@ function UI.buildMain()
         end
     end)
 
-    -- Tabs
-    local tabNames = {"ESP", "AIM", "MISC"}
-    if Auth.can(2) then
-        tabNames = {"ESP", "AIM", "SILENT", "MISC"}
-    end
-    local tabBar, setTabActive = makeTabs(frame, tabNames, function(name)
-        UI.showTab(name)
-    end)
+    local tabNames = Auth.can(2) and {"ESP", "AIM", "SILENT", "MISC"} or {"ESP", "AIM", "MISC"}
+    local tabBar, setTabActive = makeTabs(frame, tabNames, function(name) UI.showTab(name) end)
 
-    -- Content
     local contentHolder = make("Frame", {
-        Size = UDim2.new(1, 0, 1, -100),
-        Position = UDim2.new(0, 0, 0, 74),
-        BackgroundTransparency = 1,
-        ClipsDescendants = true,
+        Size = UDim2.new(1, 0, 1, -100), Position = UDim2.new(0, 0, 0, 74),
+        BackgroundTransparency = 1, ClipsDescendants = true,
     }, frame)
 
     UI.contentFrames = {}
     for _, name in ipairs(tabNames) do
         local cf = make("ScrollingFrame", {
-            Size = UDim2.new(1, -16, 1, -16),
-            Position = UDim2.new(0, 8, 0, 8),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ScrollBarThickness = 3,
-            ScrollBarImageColor3 = Color3.fromRGB(220,45,45),
-            CanvasSize = UDim2.new(0, 0, 0, 0),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            Size = UDim2.new(1, -16, 1, -16), Position = UDim2.new(0, 8, 0, 8),
+            BackgroundTransparency = 1, BorderSizePixel = 0,
+            ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(220, 45, 45),
+            CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
             Visible = false,
         }, contentHolder)
         make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, cf)
@@ -1043,48 +909,32 @@ function UI.buildMain()
         UI.contentFrames[name] = cf
     end
 
-    -- Status bar
     local statusBar = make("Frame", {
-        Size = UDim2.new(1, 0, 0, 26),
-        Position = UDim2.new(0, 0, 1, -26),
-        BackgroundColor3 = Color3.fromRGB(20,20,26),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -26),
+        BackgroundColor3 = Color3.fromRGB(20, 20, 26), BorderSizePixel = 0,
     }, frame)
     make("Frame", {
-        Size = UDim2.new(1, 0, 0, 1),
-        Position = UDim2.new(0, 0, 0, 0),
-        BackgroundColor3 = Color3.fromRGB(40,40,52),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(40, 40, 52), BorderSizePixel = 0,
     }, statusBar)
     make("Frame", {
-        Size = UDim2.new(1, 0, 0, 10),
-        Position = UDim2.new(0, 0, 1, -10),
-        BackgroundColor3 = Color3.fromRGB(20,20,26),
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 10), Position = UDim2.new(0, 0, 1, -10),
+        BackgroundColor3 = Color3.fromRGB(20, 20, 26), BorderSizePixel = 0,
     }, statusBar)
 
     UI.fpsLabel = make("TextLabel", {
-        Size = UDim2.new(0, 80, 1, 0),
-        Position = UDim2.new(0, 12, 0, 0),
-        BackgroundTransparency = 1,
-        Text = "60 FPS",
-        TextColor3 = Color3.fromRGB(140,140,155),
-        Font = Enum.Font.Gotham,
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Left,
+        Size = UDim2.new(0, 80, 1, 0), Position = UDim2.new(0, 12, 0, 0),
+        BackgroundTransparency = 1, Text = "60 FPS",
+        TextColor3 = Color3.fromRGB(140, 140, 155), Font = Enum.Font.Gotham,
+        TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
     }, statusBar)
     UI.playersLabel = make("TextLabel", {
-        Size = UDim2.new(0, 100, 1, 0),
-        Position = UDim2.new(1, -112, 0, 0),
-        BackgroundTransparency = 1,
-        Text = #Players:GetPlayers() .. " players",
-        TextColor3 = Color3.fromRGB(140,140,155),
-        Font = Enum.Font.Gotham,
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Right,
+        Size = UDim2.new(0, 100, 1, 0), Position = UDim2.new(1, -112, 0, 0),
+        BackgroundTransparency = 1, Text = #Players:GetPlayers() .. " players",
+        TextColor3 = Color3.fromRGB(140, 140, 155), Font = Enum.Font.Gotham,
+        TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right,
     }, statusBar)
 
-    -- ESP tab
     local esp = UI.contentFrames["ESP"]
     makeToggle(esp, "ESP Enabled", Config.esp.enabled, function(v) Config.esp.enabled = v end)
     makeToggle(esp, "Players", Config.esp.players, function(v) Config.esp.players = v end)
@@ -1099,7 +949,6 @@ function UI.buildMain()
     makeSlider(esp, "Max Distance", 50, 2000, Config.esp.maxDist, function(v) Config.esp.maxDist = v end)
     makeSlider(esp, "Chams Transparency", 0, 1, Config.esp.transparency, function(v) Config.esp.transparency = v end)
 
-    -- AIM tab
     local aim = UI.contentFrames["AIM"]
     makeToggle(aim, "Aim Assist", Config.aim.enabled, function(v) Config.aim.enabled = v end)
     makeSlider(aim, "Smoothing", 0.02, 1.0, Config.aim.smoothing, function(v) Config.aim.smoothing = v end)
@@ -1112,7 +961,6 @@ function UI.buildMain()
         makeSlider(aim, "Reg. FOV", 10, 400, Config.regaim.fov, function(v) Config.regaim.fov = v end)
     end
 
-    -- SILENT tab (tier 2)
     if Auth.can(2) then
         local sa = UI.contentFrames["SILENT"]
         makeToggle(sa, "Silent Aim", Config.silent.enabled, function(v) Config.silent.enabled = v end)
@@ -1121,29 +969,21 @@ function UI.buildMain()
         makeToggle(sa, "Include NPC", Config.silent.includeNPC, function(v) Config.silent.includeNPC = v end)
         makeSlider(sa, "Max Distance", 50, 1000, Config.silent.maxDist, function(v) Config.silent.maxDist = v end)
         make("TextLabel", {
-            Size = UDim2.new(1, 0, 0, 24),
-            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1,
             Text = "Hook: " .. (SilentAim.hooked and ("ACTIVE (" .. SilentAim.method .. ")") or "UNSUPPORTED"),
-            TextColor3 = SilentAim.hooked and Color3.fromRGB(100,220,120) or Color3.fromRGB(255,90,90),
-            Font = Enum.Font.Gotham,
-            TextSize = 11,
-            TextXAlignment = Enum.TextXAlignment.Left,
+            TextColor3 = SilentAim.hooked and Color3.fromRGB(100, 220, 120) or Color3.fromRGB(255, 90, 90),
+            Font = Enum.Font.Gotham, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
         }, sa)
     end
 
-    -- MISC tab
     local misc = UI.contentFrames["MISC"]
     makeToggle(misc, "Big Head", Config.bighead.enabled, function(v) Config.bighead.enabled = v end)
     makeSlider(misc, "Head Scale", Config.bighead.min, Config.bighead.max, Config.bighead.scale, function(v) Config.bighead.scale = v end)
 
     local resetBtn = make("TextButton", {
-        Size = UDim2.new(1, 0, 0, 32),
-        BackgroundColor3 = Color3.fromRGB(60,30,30),
-        Text = "RESET SETTINGS",
-        TextColor3 = Color3.fromRGB(240,240,240),
-        Font = Enum.Font.GothamBold,
-        TextSize = 12,
-        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = Color3.fromRGB(60, 30, 30),
+        Text = "RESET SETTINGS", TextColor3 = Color3.fromRGB(240, 240, 240),
+        Font = Enum.Font.GothamBold, TextSize = 12, BorderSizePixel = 0,
     }, misc)
     corner(resetBtn, 6)
     resetBtn.MouseButton1Click:Connect(function()
@@ -1153,13 +993,41 @@ function UI.buildMain()
         UI.buildMain()
     end)
 
-    -- Initial tab
     UI.showTab(tabNames[1])
     setTabActive(tabNames[1])
 
-    -- Keybind toggle
     UserInputSvc.InputBegan:Connect(function(input, processed)
         if processed then return end
         if input.KeyCode == Config.ui.keybind then
             frame.Visible = not frame.Visible
         end
+    end)
+end
+
+--==================================================================
+-- Boot
+--==================================================================
+UI.buildKeyScreen()
+
+local frameCount, lastFpsTick = 0, tick()
+RunService.RenderStepped:Connect(function()
+    if Auth.tier == 0 then return end
+    frameCount = frameCount + 1
+    local now = tick()
+    if now - lastFpsTick >= 1 then
+        local fps = math.floor(frameCount / (now - lastFpsTick))
+        frameCount = 0
+        lastFpsTick = now
+        if UI.fpsLabel then UI.fpsLabel.Text = fps .. " FPS" end
+        if UI.playersLabel then UI.playersLabel.Text = #Players:GetPlayers() .. " players" end
+    end
+    pcall(ESP.update)
+    pcall(BigHead.update)
+    pcall(SilentAim.update)
+end)
+
+RunService:BindToRenderStep("BAMN_Aim", Enum.RenderPriority.Camera.Value + 1, function()
+    if Auth.tier == 0 then return end
+    pcall(Aim.update)
+    pcall(RegAim.update)
+end)
