@@ -1,5 +1,5 @@
 --==================================================================
--- BY ANY MEANS NECESSARY 001 — v2 (clean full build)
+-- BY ANY MEANS NECESSARY 001 — complete clean build
 --==================================================================
 
 local SESSION = tick()
@@ -119,11 +119,13 @@ end
 -- Auth
 --==================================================================
 local Auth = { tier = 0 }
+
 function Auth.validate(key)
     local t = Config.keys[key]
     if t then Auth.tier = t; return t end
     return 0
 end
+
 function Auth.can(tier) return Auth.tier >= tier end
 
 --==================================================================
@@ -374,6 +376,7 @@ end
 -- Aim / Regular Aim
 --==================================================================
 local Aim = { target = nil }
+
 function Aim.update()
     if not Config.aim.enabled or not Auth.can(1) then Aim.target = nil; return end
     local cam = Workspace.CurrentCamera
@@ -387,6 +390,7 @@ function Aim.update()
 end
 
 local RegAim = { target = nil }
+
 function RegAim.update()
     if not Config.regaim.enabled or not Auth.can(2) then RegAim.target = nil; return end
     local cam = Workspace.CurrentCamera
@@ -400,7 +404,7 @@ function RegAim.update()
 end
 
 --==================================================================
--- SilentAim (Solara-safe hook chain)
+-- SilentAim
 --==================================================================
 local SilentAim = { target = nil, hooked = false, method = "none" }
 local oldNamecall
@@ -445,12 +449,25 @@ local function rewriteArgs(method, ...)
 
     if method == "FireServer" and Config.silent.remote then
         local changed = false
+        local vecIndices = {}
         for i, a in ipairs(args) do
-            local ty = typeof(a)
-            if ty == "Vector3" then
-                args[i] = headPos
+            if typeof(a) == "Vector3" then table.insert(vecIndices, i) end
+        end
+        if #vecIndices == 1 then
+            args[vecIndices[1]] = headPos
+            changed = true
+        elseif #vecIndices >= 2 then
+            local oi, di = vecIndices[1], vecIndices[2]
+            local origin = args[oi]
+            local dir = args[di]
+            local newDir = headPos - origin
+            if newDir.Magnitude > 0.01 then
+                args[di] = newDir.Unit * dir.Magnitude
                 changed = true
-            elseif ty == "Instance" then
+            end
+        end
+        for i, a in ipairs(args) do
+            if typeof(a) == "Instance" then
                 if (a:IsA("BasePart") and a:IsDescendantOf(t.model)) or (a:IsA("Humanoid") and a.Parent == t.model) then
                     args[i] = t.part
                     changed = true
@@ -530,7 +547,7 @@ function SilentAim.update()
 end
 
 --==================================================================
--- UI Helpers
+-- UI helpers
 --==================================================================
 local UI = { gui = nil, frame = nil, contentFrames = {}, activeTab = nil,
              watermarkGui = nil, fpsLabel = nil, playersLabel = nil }
@@ -756,19 +773,9 @@ function UI.buildKeyScreen()
         if tier > 0 then
             status.Text = "ACCESS: " .. (tier == 2 and "FULL" or "LIMITED")
             status.TextColor3 = Color3.fromRGB(90, 220, 120)
-            print("[BAMN] key ok, building panel...")
             gui:Destroy()
-            local ok, err = xpcall(function()
-                UI.buildMain()
-                if Config.ui.watermark then UI.buildWatermark() end
-            end, function(e)
-                return e .. "\n" .. debug.traceback()
-            end)
-            if not ok then
-                print("[BAMN] buildMain error: " .. tostring(err))
-            else
-                print("[BAMN] panel built")
-            end
+            UI.buildMain()
+            if Config.ui.watermark then UI.buildWatermark() end
         else
             status.Text = "INVALID KEY"
             status.TextColor3 = Color3.fromRGB(255, 90, 90)
