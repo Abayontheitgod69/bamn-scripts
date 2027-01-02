@@ -1,7 +1,7 @@
 --==================================================================
--- BAMN 001 — Universal Aimbot + ESP + Crosshair (Password Panel)
--- Base: rawscripts.net Universal Script #78058 (leaked)
--- Wrapped: key gate + BAMN custom panel shell
+-- BAMN 001 — Deep Purple Glow Panel
+-- Base: Universal Aimbot + ESP + Crosshair
+-- Added: Big Head (R15/R6) + Infinite Yield loader
 --==================================================================
 
 local Players      = game:GetService("Players")
@@ -12,12 +12,14 @@ local Camera       = workspace.CurrentCamera
 local player       = Players.LocalPlayer
 
 --==================================================================
--- CONFIG — PALITAN ANG PASSWORD DITO
+-- CONFIG
 --==================================================================
 local Config = {
-    password = "BAMN001",      -- <-- password na ipapasok
+    password = "BAMN001",
     title    = "BAMN 001",
-    accent   = Color3.fromRGB(220, 45, 45),
+    accent   = Color3.fromRGB(140, 60, 220),   -- deep purple
+    accent2  = Color3.fromRGB(90, 30, 160),    -- darker purple
+    glow     = Color3.fromRGB(180, 100, 255),  -- glow color
 }
 
 --==================================================================
@@ -30,7 +32,6 @@ local function getGuiParent()
 end
 local GUIPARENT = getGuiParent()
 
--- linisin ang lumang BAMN screens
 pcall(function()
     for _, v in ipairs(GUIPARENT:GetChildren()) do
         if v.Name:find("BAMN") then v:Destroy() end
@@ -48,77 +49,91 @@ local function buildKeyScreen(onSuccess)
     gui.Parent = GUIPARENT
 
     local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, 340, 0, 210)
-    frame.Position = UDim2.new(0.5, -170, 0.5, -105)
-    frame.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+    frame.Size = UDim2.new(0, 360, 0, 230)
+    frame.Position = UDim2.new(0.5, -180, 0.5, -115)
+    frame.BackgroundColor3 = Color3.fromRGB(12, 8, 20)
     frame.BorderSizePixel = 0
     frame.Parent = gui
-    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 14)
+
     local stroke = Instance.new("UIStroke", frame)
-    stroke.Color = Color3.fromRGB(45, 45, 55)
-    stroke.Thickness = 1
+    stroke.Color = Config.accent
+    stroke.Thickness = 2
+    stroke.Transparency = 0.2
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+    local glow = Instance.new("UIStroke", frame)
+    glow.Color = Config.glow
+    glow.Thickness = 6
+    glow.Transparency = 0.85
+    glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Outer
 
     local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, 0, 0, 44)
+    title.Size = UDim2.new(1, 0, 0, 50)
     title.BackgroundTransparency = 1
     title.Text = "* " .. Config.title .. " *"
-    title.TextColor3 = Config.accent
+    title.TextColor3 = Config.glow
     title.Font = Enum.Font.GothamBold
-    title.TextSize = 20
+    title.TextSize = 24
     title.Parent = frame
 
     local sub = Instance.new("TextLabel")
     sub.Size = UDim2.new(1, 0, 0, 18)
-    sub.Position = UDim2.new(0, 0, 0, 44)
+    sub.Position = UDim2.new(0, 0, 0, 48)
     sub.BackgroundTransparency = 1
     sub.Text = "KEY REQUIRED"
-    sub.TextColor3 = Color3.fromRGB(120, 120, 135)
+    sub.TextColor3 = Color3.fromRGB(140, 120, 170)
     sub.Font = Enum.Font.Gotham
-    sub.TextSize = 10
+    sub.TextSize = 11
     sub.Parent = frame
 
     local box = Instance.new("TextBox")
-    box.Size = UDim2.new(1, -40, 0, 36)
-    box.Position = UDim2.new(0, 20, 0, 74)
-    box.BackgroundColor3 = Color3.fromRGB(28, 28, 36)
+    box.Size = UDim2.new(1, -50, 0, 38)
+    box.Position = UDim2.new(0, 25, 0, 82)
+    box.BackgroundColor3 = Color3.fromRGB(24, 18, 36)
     box.Text = ""
     box.PlaceholderText = "Enter key..."
-    box.PlaceholderColor3 = Color3.fromRGB(90, 90, 105)
-    box.TextColor3 = Color3.fromRGB(240, 240, 245)
+    box.PlaceholderColor3 = Color3.fromRGB(100, 85, 130)
+    box.TextColor3 = Color3.fromRGB(240, 230, 255)
     box.Font = Enum.Font.Gotham
     box.TextSize = 14
     box.BorderSizePixel = 0
     box.ClearTextOnFocus = false
     box.Parent = frame
-    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
     local bstroke = Instance.new("UIStroke", box)
-    bstroke.Color = Color3.fromRGB(45, 45, 55)
+    bstroke.Color = Config.accent2
     bstroke.Thickness = 1
+    bstroke.Transparency = 0.4
 
     local status = Instance.new("TextLabel")
-    status.Size = UDim2.new(1, -40, 0, 18)
-    status.Position = UDim2.new(0, 20, 0, 114)
+    status.Size = UDim2.new(1, -50, 0, 18)
+    status.Position = UDim2.new(0, 25, 0, 126)
     status.BackgroundTransparency = 1
     status.Text = ""
-    status.TextColor3 = Color3.fromRGB(255, 90, 90)
+    status.TextColor3 = Color3.fromRGB(255, 100, 100)
     status.Font = Enum.Font.Gotham
-    status.TextSize = 11
+    status.TextSize = 12
     status.Parent = frame
 
     local go = Instance.new("TextButton")
-    go.Size = UDim2.new(0, 140, 0, 36)
-    go.Position = UDim2.new(0.5, -70, 0, 140)
+    go.Size = UDim2.new(0, 150, 0, 38)
+    go.Position = UDim2.new(0.5, -75, 0, 158)
     go.BackgroundColor3 = Config.accent
     go.Text = "UNLOCK"
     go.TextColor3 = Color3.fromRGB(255, 255, 255)
     go.Font = Enum.Font.GothamBold
-    go.TextSize = 13
+    go.TextSize = 14
     go.BorderSizePixel = 0
     go.Parent = frame
-    Instance.new("UICorner", go).CornerRadius = UDim.new(0, 6)
+    Instance.new("UICorner", go).CornerRadius = UDim.new(0, 8)
+    local gstroke = Instance.new("UIStroke", go)
+    gstroke.Color = Config.glow
+    gstroke.Thickness = 2
+    gstroke.Transparency = 0.6
 
     go.MouseEnter:Connect(function()
-        TweenService:Create(go, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(255, 70, 70)}):Play()
+        TweenService:Create(go, TweenInfo.new(0.15), {BackgroundColor3 = Config.glow}):Play()
     end)
     go.MouseLeave:Connect(function()
         TweenService:Create(go, TweenInfo.new(0.15), {BackgroundColor3 = Config.accent}):Play()
@@ -128,12 +143,12 @@ local function buildKeyScreen(onSuccess)
         local key = (box.Text:gsub("%s+", ""))
         if key == Config.password then
             status.Text = "ACCESS GRANTED"
-            status.TextColor3 = Color3.fromRGB(90, 220, 120)
+            status.TextColor3 = Color3.fromRGB(100, 220, 150)
             gui:Destroy()
             onSuccess()
         else
             status.Text = "INVALID KEY"
-            status.TextColor3 = Color3.fromRGB(255, 90, 90)
+            status.TextColor3 = Color3.fromRGB(255, 100, 100)
         end
     end
 
@@ -144,10 +159,9 @@ local function buildKeyScreen(onSuccess)
 end
 
 --==================================================================
--- MAIN PANEL (base script, binago ang UI shell)
+-- MAIN PANEL
 --==================================================================
 local function buildMain()
-    -- GUI
     local gui = Instance.new("ScreenGui")
     gui.Name = "BAMN_Main"
     gui.ResetOnSpawn = false
@@ -158,72 +172,85 @@ local function buildMain()
     local main = Instance.new("Frame", gui)
     main.Size = UDim2.fromScale(0, 0)
     main.Position = UDim2.fromScale(0.25, 0.05)
-    main.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+    main.BackgroundColor3 = Color3.fromRGB(10, 6, 18)
     main.Active = true
-    Instance.new("UICorner", main).CornerRadius = UDim.new(0, 16)
+    Instance.new("UICorner", main).CornerRadius = UDim.new(0, 18)
+
     local mstroke = Instance.new("UIStroke", main)
-    mstroke.Color = Color3.fromRGB(45, 45, 55)
-    mstroke.Thickness = 1
+    mstroke.Color = Config.accent
+    mstroke.Thickness = 2
+    mstroke.Transparency = 0.15
+    mstroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+    local mglow = Instance.new("UIStroke", main)
+    mglow.Color = Config.glow
+    mglow.Thickness = 8
+    mglow.Transparency = 0.9
+    mglow.ApplyStrokeMode = Enum.ApplyStrokeMode.Outer
 
     -- Top bar
     local top = Instance.new("Frame", main)
-    top.Size = UDim2.new(1, 0, 0, 40)
-    top.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+    top.Size = UDim2.new(1, 0, 0, 44)
+    top.BackgroundColor3 = Color3.fromRGB(16, 10, 26)
     top.Active = true
-    Instance.new("UICorner", top).CornerRadius = UDim.new(0, 16)
+    Instance.new("UICorner", top).CornerRadius = UDim.new(0, 18)
     local topFix = Instance.new("Frame", top)
-    topFix.Size = UDim2.new(1, 0, 0, 10)
-    topFix.Position = UDim2.new(0, 0, 1, -10)
-    topFix.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+    topFix.Size = UDim2.new(1, 0, 0, 12)
+    topFix.Position = UDim2.new(0, 0, 1, -12)
+    topFix.BackgroundColor3 = Color3.fromRGB(16, 10, 26)
     topFix.BorderSizePixel = 0
 
     local title = Instance.new("TextLabel", top)
-    title.Size = UDim2.new(1, -50, 1, 0)
-    title.Position = UDim2.new(0, 15, 0, 0)
+    title.Size = UDim2.new(1, -60, 1, 0)
+    title.Position = UDim2.new(0, 18, 0, 0)
     title.BackgroundTransparency = 1
-    title.Text = "* BAMN 001 | Universal"
-    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.Text = "* BAMN 001 | Purple"
+    title.TextColor3 = Config.glow
     title.Font = Enum.Font.GothamBold
     title.TextSize = 17
     title.TextXAlignment = Enum.TextXAlignment.Left
 
     local close = Instance.new("TextButton", top)
-    close.Size = UDim2.new(0, 40, 0, 40)
-    close.Position = UDim2.new(1, -40, 0, 0)
+    close.Size = UDim2.new(0, 44, 0, 44)
+    close.Position = UDim2.new(1, -44, 0, 0)
     close.BackgroundTransparency = 1
     close.Text = "X"
-    close.TextColor3 = Color3.fromRGB(255, 90, 90)
+    close.TextColor3 = Color3.fromRGB(255, 100, 130)
     close.Font = Enum.Font.GothamBold
     close.TextSize = 20
 
     -- Tabs
     local tabs = Instance.new("Frame", main)
-    tabs.Position = UDim2.new(0, 10, 0, 50)
-    tabs.Size = UDim2.new(1, -20, 0, 35)
+    tabs.Position = UDim2.new(0, 12, 0, 54)
+    tabs.Size = UDim2.new(1, -24, 0, 36)
     tabs.BackgroundTransparency = 1
 
     local function createTab(name, x)
         local b = Instance.new("TextButton", tabs)
-        b.Size = UDim2.new(0, 120, 1, 0)
+        b.Size = UDim2.new(0, 110, 1, 0)
         b.Position = UDim2.new(0, x, 0, 0)
-        b.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+        b.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
         b.Text = name
-        b.TextColor3 = Color3.fromRGB(255, 255, 255)
+        b.TextColor3 = Color3.fromRGB(230, 215, 255)
         b.Font = Enum.Font.GothamBold
         b.TextSize = 13
         Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+        local s = Instance.new("UIStroke", b)
+        s.Color = Config.accent2
+        s.Thickness = 1
+        s.Transparency = 0.5
         return b
     end
 
-    local tabMain = createTab("Home", 0)
-    local tabAim = createTab("Aimbot", 130)
-    local tabCross = createTab("Crosshair", 260)
-    local tabESP = createTab("ESP", 390)
+    local tabAim   = createTab("Aimbot", 0)
+    local tabCross = createTab("Crosshair", 118)
+    local tabESP   = createTab("ESP", 236)
+    local tabMisc  = createTab("Misc", 354)
 
     -- Pages
     local pages = Instance.new("Frame", main)
-    pages.Position = UDim2.new(0, 10, 0, 95)
-    pages.Size = UDim2.new(1, -20, 1, -105)
+    pages.Position = UDim2.new(0, 12, 0, 100)
+    pages.Size = UDim2.new(1, -24, 1, -112)
     pages.BackgroundTransparency = 1
 
     local function createPage()
@@ -234,117 +261,146 @@ local function buildMain()
         return f
     end
 
-    local pageMain = createPage()
-    local pageAim = createPage()
+    local pageAim   = createPage()
     local pageCross = createPage()
-    local pageESP = createPage()
+    local pageESP   = createPage()
+    local pageMisc  = createPage()
 
-    -- Scroll Aimbot
+    -- Scroll containers
     local aimScroll = Instance.new("ScrollingFrame", pageAim)
     aimScroll.Size = UDim2.new(1, 0, 1, 0)
-    aimScroll.CanvasSize = UDim2.new(0, 0, 0, 520)
-    aimScroll.ScrollBarThickness = 6
+    aimScroll.CanvasSize = UDim2.new(0, 0, 0, 560)
+    aimScroll.ScrollBarThickness = 5
+    aimScroll.ScrollBarImageColor3 = Config.accent
     aimScroll.BackgroundTransparency = 1
 
-    local lblMain = Instance.new("TextLabel", pageMain)
-    lblMain.Size = UDim2.new(1, 0, 0, 80)
-    lblMain.BackgroundTransparency = 1
-    lblMain.Text = "BAMN 001 loaded. Aimbot, Crosshair at ESP ay nasa tabs."
-    lblMain.TextWrapped = true
-    lblMain.TextColor3 = Color3.fromRGB(200, 200, 200)
-    lblMain.Font = Enum.Font.Gotham
-    lblMain.TextSize = 15
+    local crossScroll = Instance.new("ScrollingFrame", pageCross)
+    crossScroll.Size = UDim2.new(1, 0, 1, 0)
+    crossScroll.CanvasSize = UDim2.new(0, 0, 0, 520)
+    crossScroll.ScrollBarThickness = 5
+    crossScroll.ScrollBarImageColor3 = Config.accent
+    crossScroll.BackgroundTransparency = 1
+
+    local espScroll = Instance.new("ScrollingFrame", pageESP)
+    espScroll.Size = UDim2.new(1, 0, 1, 0)
+    espScroll.CanvasSize = UDim2.new(0, 0, 0, 400)
+    espScroll.ScrollBarThickness = 5
+    espScroll.ScrollBarImageColor3 = Config.accent
+    espScroll.BackgroundTransparency = 1
+
+    local miscScroll = Instance.new("ScrollingFrame", pageMisc)
+    miscScroll.Size = UDim2.new(1, 0, 1, 0)
+    miscScroll.CanvasSize = UDim2.new(0, 0, 0, 400)
+    miscScroll.ScrollBarThickness = 5
+    miscScroll.ScrollBarImageColor3 = Config.accent
+    miscScroll.BackgroundTransparency = 1
 
     -- UI helpers
     local function createToggle(parent, text, y)
         local b = Instance.new("TextButton", parent)
-        b.Size = UDim2.new(1, -10, 0, 35)
-        b.Position = UDim2.new(0, 5, 0, y)
-        b.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
-        b.TextColor3 = Color3.fromRGB(255, 255, 255)
+        b.Size = UDim2.new(1, -12, 0, 38)
+        b.Position = UDim2.new(0, 6, 0, y)
+        b.BackgroundColor3 = Color3.fromRGB(24, 16, 38)
+        b.TextColor3 = Color3.fromRGB(230, 215, 255)
         b.Font = Enum.Font.GothamBold
         b.TextSize = 13
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 9)
+        local s = Instance.new("UIStroke", b)
+        s.Color = Config.accent2
+        s.Thickness = 1
+        s.Transparency = 0.5
         b.Text = text .. ": OFF"
         return b
     end
 
     local function createSlider(parent, text, y, min, max, default)
         local holder = Instance.new("Frame", parent)
-        holder.Size = UDim2.new(1, -10, 0, 55)
-        holder.Position = UDim2.new(0, 5, 0, y)
+        holder.Size = UDim2.new(1, -12, 0, 58)
+        holder.Position = UDim2.new(0, 6, 0, y)
         holder.BackgroundTransparency = 1
 
         local lbl = Instance.new("TextLabel", holder)
-        lbl.Size = UDim2.new(1, 0, 0, 20)
+        lbl.Size = UDim2.new(1, 0, 0, 22)
         lbl.BackgroundTransparency = 1
         lbl.Text = text .. ": " .. default
-        lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+        lbl.TextColor3 = Color3.fromRGB(230, 215, 255)
         lbl.Font = Enum.Font.Gotham
         lbl.TextSize = 13
 
         local bar = Instance.new("Frame", holder)
-        bar.Position = UDim2.new(0, 0, 0, 30)
-        bar.Size = UDim2.new(1, 0, 0, 15)
-        bar.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+        bar.Position = UDim2.new(0, 0, 0, 32)
+        bar.Size = UDim2.new(1, 0, 0, 14)
+        bar.BackgroundColor3 = Color3.fromRGB(28, 18, 44)
         Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
 
         local fill = Instance.new("Frame", bar)
         fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
-        fill.BackgroundColor3 = Color3.fromRGB(80, 180, 120)
+        fill.BackgroundColor3 = Config.accent
         Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+        local fglow = Instance.new("UIStroke", fill)
+        fglow.Color = Config.glow
+        fglow.Thickness = 3
+        fglow.Transparency = 0.7
 
         return lbl, bar, fill
     end
 
     -- Aimbot UI
-    local aimbotBtn = createToggle(aimScroll, "Aimbot", 0)
-    local showFovBtn = createToggle(aimScroll, "Show FOV", 45)
-    local ignoreFovBtn = createToggle(aimScroll, "Ignore FOV", 90)
-    local teamBtn = createToggle(aimScroll, "Team Check", 135)
-    local wallBtn = createToggle(aimScroll, "Wall Check", 180)
+    local aimbotBtn   = createToggle(aimScroll, "Aimbot", 0)
+    local showFovBtn  = createToggle(aimScroll, "Show FOV", 46)
+    local ignoreFovBtn= createToggle(aimScroll, "Ignore FOV", 92)
+    local teamBtn     = createToggle(aimScroll, "Team Check", 138)
+    local wallBtn     = createToggle(aimScroll, "Wall Check", 184)
 
     local aimTarget = "Head"
     local targets = {"Head", "HumanoidRootPart", "Random"}
-    local aimTargetBtn = createToggle(aimScroll, "Aim Target", 225)
+    local aimTargetBtn = createToggle(aimScroll, "Aim Target", 230)
     aimTargetBtn.Text = "Aim Target: Head"
 
-    local fovLbl, fovBar, fovFill = createSlider(aimScroll, "FOV Size", 235, 50, 400, 150)
-    local smoothLbl, smoothBar, smoothFill = createSlider(aimScroll, "Aim Smooth", 300, 1, 20, 5)
+    local fovLbl, fovBar, fovFill = createSlider(aimScroll, "FOV Size", 240, 50, 400, 150)
+    local smoothLbl, smoothBar, smoothFill = createSlider(aimScroll, "Aim Smooth", 310, 1, 20, 5)
 
     -- Crosshair UI
-    local crossToggle = createToggle(pageCross, "Enable Crosshair", 0)
+    local crossToggle = createToggle(crossScroll, "Enable Crosshair", 0)
     local crossTypes = {"Cross", "Dot", "Circle", "TShape"}
     local crossType = "Cross"
-    local crossTypeBtn = createToggle(pageCross, "Crosshair Type", 45)
+    local crossTypeBtn = createToggle(crossScroll, "Crosshair Type", 46)
     crossTypeBtn.Text = "Crosshair Type: Cross"
-    local crossSizeLbl, crossSizeBar, crossSizeFill = createSlider(pageCross, "Size", 105, 5, 40, 15)
-    local rotLbl, rotBar, rotFill = createSlider(pageCross, "Rotation", 170, 0, 180, 0)
-    local rLbl, rBar, rFill = createSlider(pageCross, "Red", 235, 0, 255, 255)
-    local gLbl, gBar, gFill = createSlider(pageCross, "Green", 300, 0, 255, 255)
-    local bLbl, bBar, bFill = createSlider(pageCross, "Blue", 365, 0, 255, 255)
-    local outlineToggle = createToggle(pageCross, "Outline", 430)
+    local crossSizeLbl, crossSizeBar, crossSizeFill = createSlider(crossScroll, "Size", 110, 5, 40, 15)
+    local rotLbl, rotBar, rotFill = createSlider(crossScroll, "Rotation", 175, 0, 180, 0)
+    local rLbl, rBar, rFill = createSlider(crossScroll, "Red", 240, 0, 255, 255)
+    local gLbl, gBar, gFill = createSlider(crossScroll, "Green", 305, 0, 255, 255)
+    local bLbl, bBar, bFill = createSlider(crossScroll, "Blue", 370, 0, 255, 255)
+    local outlineToggle = createToggle(crossScroll, "Outline", 435)
 
     -- ESP UI
-    local espToggle = createToggle(pageESP, "Enable ESP", 0)
-    local boxToggle = createToggle(pageESP, "ESP Box", 45)
-    local nameToggle = createToggle(pageESP, "ESP Name", 90)
-    local distToggle = createToggle(pageESP, "ESP Distance", 135)
+    local espToggle = createToggle(espScroll, "Enable ESP", 0)
+    local boxToggle = createToggle(espScroll, "ESP Box", 46)
+    local nameToggle= createToggle(espScroll, "ESP Name", 92)
+    local distToggle= createToggle(espScroll, "ESP Distance", 138)
+
+    -- Misc UI
+    local bhToggle = createToggle(miscScroll, "Big Head", 0)
+    local bhLbl, bhBar, bhFill = createSlider(miscScroll, "Head Scale", 52, 1, 8, 3)
+    local iyBtn = createToggle(miscScroll, "Load Infinite Yield", 126)
+    iyBtn.Text = "Load Infinite Yield"
+    iyBtn.BackgroundColor3 = Color3.fromRGB(40, 20, 70)
 
     -- Tabs logic
     local function show(page)
-        pageMain.Visible = false
         pageAim.Visible = false
         pageCross.Visible = false
         pageESP.Visible = false
+        pageMisc.Visible = false
         page.Visible = true
     end
-    show(pageMain)
+    show(pageAim)
 
-    tabMain.MouseButton1Click:Connect(function() show(pageMain) end)
     tabAim.MouseButton1Click:Connect(function() show(pageAim) end)
     tabCross.MouseButton1Click:Connect(function() show(pageCross) end)
     tabESP.MouseButton1Click:Connect(function() show(pageESP) end)
+    tabMisc.MouseButton1Click:Connect(function() show(pageMisc) end)
 
     -- Values
     local aimbot = false
@@ -364,6 +420,8 @@ local function buildMain()
     local espBox = false
     local espName = false
     local espDist = false
+    local bigHeadEnabled = false
+    local bigHeadScale = 3
 
     -- Toggles
     aimbotBtn.MouseButton1Click:Connect(function()
@@ -425,6 +483,21 @@ local function buildMain()
         distToggle.Text = "ESP Distance: " .. (espDist and "ON" or "OFF")
     end)
 
+    -- Big Head
+    bhToggle.MouseButton1Click:Connect(function()
+        bigHeadEnabled = not bigHeadEnabled
+        bhToggle.Text = "Big Head: " .. (bigHeadEnabled and "ON" or "OFF")
+    end)
+
+    -- Infinite Yield
+    iyBtn.MouseButton1Click:Connect(function()
+        iyBtn.Text = "Loading Infinite Yield..."
+        pcall(function()
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source"))()
+        end)
+        iyBtn.Text = "Infinite Yield Loaded"
+    end)
+
     -- Slider logic
     local function slider(bar, fill, min, max, set)
         local dragging = false
@@ -478,6 +551,43 @@ local function buildMain()
         crossColor = Color3.fromRGB(r, g, b)
         bLbl.Text = "Blue: " .. b
     end)
+    slider(bhBar, bhFill, 1, 8, function(v)
+        bigHeadScale = math.floor(v)
+        bhLbl.Text = "Head Scale: " .. bigHeadScale
+    end)
+
+    -- Big Head implementation
+    local function applyBigHead()
+        local char = player.Character
+        if not char then return end
+        local head = char:FindFirstChild("Head")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not head or not hum then return end
+
+        if bigHeadEnabled then
+            if hum.RigType == Enum.HumanoidRigType.R15 then
+                pcall(function() hum.HeadScale = bigHeadScale end)
+            else
+                local mesh = head:FindFirstChildOfClass("SpecialMesh")
+                if mesh then
+                    mesh.Scale = Vector3.new(bigHeadScale, bigHeadScale, bigHeadScale)
+                else
+                    head.Size = Vector3.new(bigHeadScale, bigHeadScale, bigHeadScale)
+                end
+            end
+        else
+            if hum.RigType == Enum.HumanoidRigType.R15 then
+                pcall(function() hum.HeadScale = 1 end)
+            else
+                local mesh = head:FindFirstChildOfClass("SpecialMesh")
+                if mesh then
+                    mesh.Scale = Vector3.new(1, 1, 1)
+                else
+                    head.Size = Vector3.new(2, 1, 1)
+                end
+            end
+        end
+    end
 
     -- Drawing objects
     local fovCircle, hLine, vLine, dot, circle, tLine, hOL, vOL, dotOL, circleOL, tOL
@@ -485,7 +595,7 @@ local function buildMain()
         fovCircle = Drawing.new("Circle")
         fovCircle.Thickness = 2
         fovCircle.NumSides = 100
-        fovCircle.Color = Color3.fromRGB(80, 180, 120)
+        fovCircle.Color = Config.accent
         fovCircle.Filled = false
 
         hLine = Drawing.new("Line")
@@ -507,19 +617,19 @@ local function buildMain()
         local box = Drawing.new("Square")
         box.Thickness = 2
         box.Filled = false
-        box.Color = Color3.fromRGB(255, 255, 255)
+        box.Color = Color3.fromRGB(180, 100, 255)
 
         local name = Drawing.new("Text")
         name.Size = 16
         name.Center = true
         name.Outline = true
-        name.Color = Color3.fromRGB(255, 255, 255)
+        name.Color = Color3.fromRGB(230, 215, 255)
 
         local dist = Drawing.new("Text")
         dist.Size = 14
         dist.Center = true
         dist.Outline = true
-        dist.Color = Color3.fromRGB(180, 180, 180)
+        dist.Color = Color3.fromRGB(180, 160, 210)
 
         espObjects[plr] = {box = box, name = name, dist = dist}
     end
@@ -536,11 +646,9 @@ local function buildMain()
     for _, p in pairs(Players:GetPlayers()) do
         if p ~= player then createESP(p) end
     end
-
     Players.PlayerAdded:Connect(function(p)
         if p ~= player then createESP(p) end
     end)
-
     Players.PlayerRemoving:Connect(removeESP)
 
     local function screenCenter()
@@ -598,6 +706,9 @@ local function buildMain()
 
     -- Render loop
     RunService.RenderStepped:Connect(function()
+        -- Big Head
+        applyBigHead()
+
         -- FOV circle
         if showFov and fovCircle then
             fovCircle.Visible = true
@@ -719,7 +830,7 @@ local function buildMain()
             if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and plr.Character:FindFirstChild("Humanoid") and plr.Character.Humanoid.Health > 0 then
                 local hrp = plr.Character.HumanoidRootPart
                 local pos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
-                if onScreen then
+                if onScreen and espEnabled then
                     local scale = 1 / (pos.Z / 50)
                     local size = Vector2.new(40, 60) * scale
                     if espBox then
@@ -759,15 +870,19 @@ local function buildMain()
 
     -- Open / Close
     local reopen = Instance.new("TextButton", gui)
-    reopen.Size = UDim2.new(0, 50, 0, 50)
-    reopen.Position = UDim2.new(0, 20, 0.5, -25)
-    reopen.BackgroundColor3 = Color3.fromRGB(220, 45, 45)
+    reopen.Size = UDim2.new(0, 54, 0, 54)
+    reopen.Position = UDim2.new(0, 20, 0.5, -27)
+    reopen.BackgroundColor3 = Config.accent
     reopen.Text = "*"
     reopen.TextColor3 = Color3.fromRGB(255, 255, 255)
     reopen.Font = Enum.Font.GothamBold
-    reopen.TextSize = 22
+    reopen.TextSize = 24
     reopen.Visible = false
     Instance.new("UICorner", reopen).CornerRadius = UDim.new(1, 0)
+    local rglow = Instance.new("UIStroke", reopen)
+    rglow.Color = Config.glow
+    rglow.Thickness = 4
+    rglow.Transparency = 0.6
 
     local OPEN_SIZE = UDim2.fromScale(0.7, 0.85)
 
