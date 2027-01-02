@@ -1,5 +1,5 @@
 --==================================================================
--- BAMN 001 — Deep Purple Glow Panel
+-- BAMN 001 — Deep Purple Glow Panel (fixed)
 -- Base: Universal Aimbot + ESP + Crosshair
 -- Added: Big Head (R15/R6) + Infinite Yield loader
 --==================================================================
@@ -17,9 +17,9 @@ local player       = Players.LocalPlayer
 local Config = {
     password = "BAMN001",
     title    = "BAMN 001",
-    accent   = Color3.fromRGB(140, 60, 220),   -- deep purple
-    accent2  = Color3.fromRGB(90, 30, 160),    -- darker purple
-    glow     = Color3.fromRGB(180, 100, 255),  -- glow color
+    accent   = Color3.fromRGB(140, 60, 220),
+    accent2  = Color3.fromRGB(90, 30, 160),
+    glow     = Color3.fromRGB(180, 100, 255),
 }
 
 --==================================================================
@@ -60,13 +60,11 @@ local function buildKeyScreen(onSuccess)
     stroke.Color = Config.accent
     stroke.Thickness = 2
     stroke.Transparency = 0.2
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
     local glow = Instance.new("UIStroke", frame)
     glow.Color = Config.glow
-    glow.Thickness = 6
+    glow.Thickness = 5
     glow.Transparency = 0.85
-    glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Outer
 
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, 0, 0, 50)
@@ -168,7 +166,6 @@ local function buildMain()
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Parent = GUIPARENT
 
-    -- Main Frame
     local main = Instance.new("Frame", gui)
     main.Size = UDim2.fromScale(0, 0)
     main.Position = UDim2.fromScale(0.25, 0.05)
@@ -180,15 +177,12 @@ local function buildMain()
     mstroke.Color = Config.accent
     mstroke.Thickness = 2
     mstroke.Transparency = 0.15
-    mstroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
     local mglow = Instance.new("UIStroke", main)
     mglow.Color = Config.glow
-    mglow.Thickness = 8
+    mglow.Thickness = 6
     mglow.Transparency = 0.9
-    mglow.ApplyStrokeMode = Enum.ApplyStrokeMode.Outer
 
-    -- Top bar
     local top = Instance.new("Frame", main)
     top.Size = UDim2.new(1, 0, 0, 44)
     top.BackgroundColor3 = Color3.fromRGB(16, 10, 26)
@@ -219,7 +213,6 @@ local function buildMain()
     close.Font = Enum.Font.GothamBold
     close.TextSize = 20
 
-    -- Tabs
     local tabs = Instance.new("Frame", main)
     tabs.Position = UDim2.new(0, 12, 0, 54)
     tabs.Size = UDim2.new(1, -24, 0, 36)
@@ -247,7 +240,6 @@ local function buildMain()
     local tabESP   = createTab("ESP", 236)
     local tabMisc  = createTab("Misc", 354)
 
-    -- Pages
     local pages = Instance.new("Frame", main)
     pages.Position = UDim2.new(0, 12, 0, 100)
     pages.Size = UDim2.new(1, -24, 1, -112)
@@ -266,36 +258,21 @@ local function buildMain()
     local pageESP   = createPage()
     local pageMisc  = createPage()
 
-    -- Scroll containers
-    local aimScroll = Instance.new("ScrollingFrame", pageAim)
-    aimScroll.Size = UDim2.new(1, 0, 1, 0)
-    aimScroll.CanvasSize = UDim2.new(0, 0, 0, 560)
-    aimScroll.ScrollBarThickness = 5
-    aimScroll.ScrollBarImageColor3 = Config.accent
-    aimScroll.BackgroundTransparency = 1
+    local function makeScroll(page, canvasH)
+        local sf = Instance.new("ScrollingFrame", page)
+        sf.Size = UDim2.new(1, 0, 1, 0)
+        sf.CanvasSize = UDim2.new(0, 0, 0, canvasH)
+        sf.ScrollBarThickness = 5
+        sf.ScrollBarImageColor3 = Config.accent
+        sf.BackgroundTransparency = 1
+        return sf
+    end
 
-    local crossScroll = Instance.new("ScrollingFrame", pageCross)
-    crossScroll.Size = UDim2.new(1, 0, 1, 0)
-    crossScroll.CanvasSize = UDim2.new(0, 0, 0, 520)
-    crossScroll.ScrollBarThickness = 5
-    crossScroll.ScrollBarImageColor3 = Config.accent
-    crossScroll.BackgroundTransparency = 1
+    local aimScroll   = makeScroll(pageAim, 560)
+    local crossScroll = makeScroll(pageCross, 520)
+    local espScroll   = makeScroll(pageESP, 400)
+    local miscScroll  = makeScroll(pageMisc, 400)
 
-    local espScroll = Instance.new("ScrollingFrame", pageESP)
-    espScroll.Size = UDim2.new(1, 0, 1, 0)
-    espScroll.CanvasSize = UDim2.new(0, 0, 0, 400)
-    espScroll.ScrollBarThickness = 5
-    espScroll.ScrollBarImageColor3 = Config.accent
-    espScroll.BackgroundTransparency = 1
-
-    local miscScroll = Instance.new("ScrollingFrame", pageMisc)
-    miscScroll.Size = UDim2.new(1, 0, 1, 0)
-    miscScroll.CanvasSize = UDim2.new(0, 0, 0, 400)
-    miscScroll.ScrollBarThickness = 5
-    miscScroll.ScrollBarImageColor3 = Config.accent
-    miscScroll.BackgroundTransparency = 1
-
-    -- UI helpers
     local function createToggle(parent, text, y)
         local b = Instance.new("TextButton", parent)
         b.Size = UDim2.new(1, -12, 0, 38)
@@ -347,11 +324,11 @@ local function buildMain()
     end
 
     -- Aimbot UI
-    local aimbotBtn   = createToggle(aimScroll, "Aimbot", 0)
-    local showFovBtn  = createToggle(aimScroll, "Show FOV", 46)
-    local ignoreFovBtn= createToggle(aimScroll, "Ignore FOV", 92)
-    local teamBtn     = createToggle(aimScroll, "Team Check", 138)
-    local wallBtn     = createToggle(aimScroll, "Wall Check", 184)
+    local aimbotBtn    = createToggle(aimScroll, "Aimbot", 0)
+    local showFovBtn   = createToggle(aimScroll, "Show FOV", 46)
+    local ignoreFovBtn = createToggle(aimScroll, "Ignore FOV", 92)
+    local teamBtn      = createToggle(aimScroll, "Team Check", 138)
+    local wallBtn      = createToggle(aimScroll, "Wall Check", 184)
 
     local aimTarget = "Head"
     local targets = {"Head", "HumanoidRootPart", "Random"}
@@ -375,10 +352,10 @@ local function buildMain()
     local outlineToggle = createToggle(crossScroll, "Outline", 435)
 
     -- ESP UI
-    local espToggle = createToggle(espScroll, "Enable ESP", 0)
-    local boxToggle = createToggle(espScroll, "ESP Box", 46)
-    local nameToggle= createToggle(espScroll, "ESP Name", 92)
-    local distToggle= createToggle(espScroll, "ESP Distance", 138)
+    local espToggle  = createToggle(espScroll, "Enable ESP", 0)
+    local boxToggle  = createToggle(espScroll, "ESP Box", 46)
+    local nameToggle = createToggle(espScroll, "ESP Name", 92)
+    local distToggle = createToggle(espScroll, "ESP Distance", 138)
 
     -- Misc UI
     local bhToggle = createToggle(miscScroll, "Big Head", 0)
@@ -387,7 +364,6 @@ local function buildMain()
     iyBtn.Text = "Load Infinite Yield"
     iyBtn.BackgroundColor3 = Color3.fromRGB(40, 20, 70)
 
-    -- Tabs logic
     local function show(page)
         pageAim.Visible = false
         pageCross.Visible = false
@@ -402,28 +378,14 @@ local function buildMain()
     tabESP.MouseButton1Click:Connect(function() show(pageESP) end)
     tabMisc.MouseButton1Click:Connect(function() show(pageMisc) end)
 
-    -- Values
-    local aimbot = false
-    local showFov = false
-    local ignoreFov = false
-    local teamCheck = false
-    local wallCheck = false
-    local fov = 60
-    local smooth = 3
-    local crosshair = false
-    local crossSize = 9
-    local crossRot = 0
+    local aimbot, showFov, ignoreFov, teamCheck, wallCheck = false, false, false, false, false
+    local fov, smooth = 60, 3
+    local crosshair, crossSize, crossRot, outline = false, 9, 0, false
     local r, g, b = 255, 255, 255
     local crossColor = Color3.fromRGB(255, 255, 255)
-    local outline = false
-    local espEnabled = false
-    local espBox = false
-    local espName = false
-    local espDist = false
-    local bigHeadEnabled = false
-    local bigHeadScale = 3
+    local espEnabled, espBox, espName, espDist = false, false, false, false
+    local bigHeadEnabled, bigHeadScale = false, 3
 
-    -- Toggles
     aimbotBtn.MouseButton1Click:Connect(function()
         aimbot = not aimbot
         aimbotBtn.Text = "Aimbot: " .. (aimbot and "ON" or "OFF")
@@ -482,14 +444,10 @@ local function buildMain()
         espDist = not espDist
         distToggle.Text = "ESP Distance: " .. (espDist and "ON" or "OFF")
     end)
-
-    -- Big Head
     bhToggle.MouseButton1Click:Connect(function()
         bigHeadEnabled = not bigHeadEnabled
         bhToggle.Text = "Big Head: " .. (bigHeadEnabled and "ON" or "OFF")
     end)
-
-    -- Infinite Yield
     iyBtn.MouseButton1Click:Connect(function()
         iyBtn.Text = "Loading Infinite Yield..."
         pcall(function()
@@ -498,7 +456,6 @@ local function buildMain()
         iyBtn.Text = "Infinite Yield Loaded"
     end)
 
-    -- Slider logic
     local function slider(bar, fill, min, max, set)
         local dragging = false
         bar.InputBegan:Connect(function(i)
@@ -513,7 +470,7 @@ local function buildMain()
         end)
         UIS.InputChanged:Connect(function(i)
             if dragging then
-                local pos = math.clamp((i.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+                local pos = math.clamp((i.Position.X - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
                 fill.Size = UDim2.new(pos, 0, 1, 0)
                 set(min + (max - min) * pos)
             end
@@ -556,7 +513,6 @@ local function buildMain()
         bhLbl.Text = "Head Scale: " .. bigHeadScale
     end)
 
-    -- Big Head implementation
     local function applyBigHead()
         local char = player.Character
         if not char then return end
@@ -589,7 +545,6 @@ local function buildMain()
         end
     end
 
-    -- Drawing objects
     local fovCircle, hLine, vLine, dot, circle, tLine, hOL, vOL, dotOL, circleOL, tOL
     pcall(function()
         fovCircle = Drawing.new("Circle")
@@ -619,25 +574,25 @@ local function buildMain()
         box.Filled = false
         box.Color = Color3.fromRGB(180, 100, 255)
 
-        local name = Drawing.new("Text")
-        name.Size = 16
-        name.Center = true
-        name.Outline = true
-        name.Color = Color3.fromRGB(230, 215, 255)
+        local nm = Drawing.new("Text")
+        nm.Size = 16
+        nm.Center = true
+        nm.Outline = true
+        nm.Color = Color3.fromRGB(230, 215, 255)
 
-        local dist = Drawing.new("Text")
-        dist.Size = 14
-        dist.Center = true
-        dist.Outline = true
-        dist.Color = Color3.fromRGB(180, 160, 210)
+        local ds = Drawing.new("Text")
+        ds.Size = 14
+        ds.Center = true
+        ds.Outline = true
+        ds.Color = Color3.fromRGB(180, 160, 210)
 
-        espObjects[plr] = {box = box, name = name, dist = dist}
+        espObjects[plr] = {box = box, name = nm, dist = ds}
     end
 
     local function removeESP(plr)
         if espObjects[plr] then
             for _, v in pairs(espObjects[plr]) do
-                v:Remove()
+                pcall(function() v:Remove() end)
             end
             espObjects[plr] = nil
         end
@@ -672,7 +627,14 @@ local function buildMain()
         local origin = Camera.CFrame.Position
         local direction = (part.Position - origin)
         local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Blacklist
+        pcall(function()
+            params.FilterType = Enum.RaycastFilterType.Exclude
+        end)
+        if params.FilterType ~= Enum.RaycastFilterType.Exclude then
+            pcall(function()
+                params.FilterType = Enum.RaycastFilterType.Blacklist
+            end)
+        end
         params.FilterDescendantsInstances = {player.Character, char}
         local result = workspace:Raycast(origin, direction, params)
         return result == nil
@@ -683,18 +645,17 @@ local function buildMain()
         local closest, dist = nil, math.huge
         for _, plr in pairs(Players:GetPlayers()) do
             if plr ~= player and plr.Character then
-                if teamCheck and plr.Team == player.Team then
-                    continue
-                end
-                local part = getTargetPart(plr.Character)
-                if part and (not wallCheck or isVisible(part, plr.Character)) then
-                    local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
-                    if onScreen then
-                        local d = (Vector2.new(pos.X, pos.Y) - center).Magnitude
-                        if (ignoreFov or d <= fov) and d > 0 then
-                            if d < dist then
-                                dist = d
-                                closest = plr
+                if not (teamCheck and plr.Team == player.Team) then
+                    local part = getTargetPart(plr.Character)
+                    if part and (not wallCheck or isVisible(part, plr.Character)) then
+                        local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                        if onScreen then
+                            local d = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+                            if (ignoreFov or d <= fov) and d > 0 then
+                                if d < dist then
+                                    dist = d
+                                    closest = plr
+                                end
                             end
                         end
                     end
@@ -704,12 +665,9 @@ local function buildMain()
         return closest
     end
 
-    -- Render loop
     RunService.RenderStepped:Connect(function()
-        -- Big Head
         applyBigHead()
 
-        -- FOV circle
         if showFov and fovCircle then
             fovCircle.Visible = true
             fovCircle.Position = screenCenter()
@@ -718,7 +676,6 @@ local function buildMain()
             fovCircle.Visible = false
         end
 
-        -- Aimbot
         if aimbot then
             local target = getClosest()
             if target and target.Character then
@@ -730,7 +687,6 @@ local function buildMain()
             end
         end
 
-        -- Crosshair
         if crosshair then
             local center = screenCenter()
             local len = crossSize
@@ -825,7 +781,6 @@ local function buildMain()
             if tOL then tOL.Visible = false end
         end
 
-        -- ESP
         for plr, objs in pairs(espObjects) do
             if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and plr.Character:FindFirstChild("Humanoid") and plr.Character.Humanoid.Health > 0 then
                 local hrp = plr.Character.HumanoidRootPart
@@ -868,7 +823,6 @@ local function buildMain()
         end
     end)
 
-    -- Open / Close
     local reopen = Instance.new("TextButton", gui)
     reopen.Size = UDim2.new(0, 54, 0, 54)
     reopen.Position = UDim2.new(0, 20, 0.5, -27)
@@ -907,7 +861,6 @@ local function buildMain()
         openGUI()
     end)
 
-    -- Drag
     local dragging, dragStart, startPos = false, nil, nil
     top.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
